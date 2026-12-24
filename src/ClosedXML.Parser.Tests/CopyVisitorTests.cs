@@ -56,6 +56,8 @@ public class CopyVisitorTests
     [InlineData("LAMBDA(x,x+A1)(5)", "LAMBDA(x,x+D4)(5)")]
     [InlineData("F(A1)(B2)( A1, )()", "F(D4)(B2)( D4, )()")]
     [InlineData("F(1)( )(2)", "F(1)( )(2)")]
+    [InlineData("( LAMBDA(x,x+A1) )( B2, A1 )(1)", "( LAMBDA(x,x+D4) )( B2, D4 )(1)")]
+    [InlineData("SUM((A1)(A1):C3,1)", "SUM((D4)(D4):C3,1)")]
     public void Changed_reference_changes_text_of_lambda_call(string formula, string expected)
     {
         AssertChangesA1(formula, new MoveA1Visitor(), expected);

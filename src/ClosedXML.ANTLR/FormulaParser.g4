@@ -57,7 +57,7 @@ prefix_atom_expression
  */
 atom_expression
         : constant
-        | OPEN_BRACE expression CLOSE_BRACE
+        | OPEN_BRACE expression CLOSE_BRACE lambda_arguments*
         | function_call
         | ref_expression
         ;
@@ -94,7 +94,7 @@ ref_spill_expression
  */
 ref_atom_expression
         : REF_CONSTANT (a1_reference | REF_CONSTANT)?
-        | OPEN_BRACE ref_expression CLOSE_BRACE
+        | OPEN_BRACE ref_expression CLOSE_BRACE lambda_arguments*
         | cell_reference
         | ref_function_call
         | name_reference
@@ -200,7 +200,7 @@ arg_prefix_atom_expression
  */
 arg_atom_expression
         : constant
-        | OPEN_BRACE expression CLOSE_BRACE
+        | OPEN_BRACE expression CLOSE_BRACE lambda_arguments*
         | function_call
         | ref_implicit_expression
         ;
@@ -240,7 +240,8 @@ table_name
 
 /* ---------------------------- Function calls ----------------------------- */
 
-// The C# parser also reads the future functions XLOOKUP, ANCHORARRAY and SINGLE as a REF_FUNCTION_LIST token.
+// The C# parser also reads the future functions ANCHORARRAY, DROP, IFS, LAMBDA, LET, SINGLE, SWITCH, TAKE, TRIMRANGE
+// and XLOOKUP as a REF_FUNCTION_LIST token.
 ref_function_call
         : REF_FUNCTION_LIST argument_list lambda_arguments*
         ;
@@ -250,10 +251,11 @@ function_call
         ;
 
 /*
- * The arguments of a call of a lambda that a function returns, e.g. `(5)` in `LAMBDA(x,x+1)(5)`.
+ * The arguments of a call of a lambda that a function or an expression in braces returns, e.g. `(5)` in
+ * `LAMBDA(x,x+1)(5)` and in `(LAMBDA(x,x+1))(5)`.
  * In the C# parser, a space before the brace is the intersection operator. This grammar can't see the space,
  * because the CLOSE_BRACE token includes it. Thus it reads `IF(1) (A1)` as a call, not as an intersection.
- * It also reads `F(1) (2)` as a call, but the C# parser gives an error.
+ * It also reads `F(1) (2)`, `(1+2)(5)` and `IFNA(1,2)(5)` as a call, but the C# parser gives an error.
  */
 lambda_arguments
         : OPEN_BRACE argument_list

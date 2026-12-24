@@ -102,11 +102,11 @@ public class FormulaParser<TScalarValue, TNode, TContext>
         return expression;
     }
 
-    private TNode Expression(bool skipRangeUnion, out bool isPureRef)
+    private TNode Expression(bool skipRangeUnion, out ExpressionKind kind)
     {
         EnsureStack();
         var start = _tokenSource.StartIndex;
-        var leftNode = ConcatExpression(skipRangeUnion, out isPureRef);
+        var leftNode = ConcatExpression(skipRangeUnion, out kind);
         while (true)
         {
             BinaryOperation cmpOp;
@@ -135,31 +135,31 @@ public class FormulaParser<TScalarValue, TNode, TContext>
             }
 
             Consume();
-            isPureRef = false;
+            kind = ExpressionKind.Value;
 
             var rightNode = ConcatExpression(skipRangeUnion, out _);
             leftNode = _factory.BinaryNode(_context, new SymbolRange(start, _tokenSource.StartIndex), cmpOp, leftNode, rightNode);
         }
     }
 
-    private TNode ConcatExpression(bool skipRangeUnion, out bool isPureRef)
+    private TNode ConcatExpression(bool skipRangeUnion, out ExpressionKind kind)
     {
         var start = _tokenSource.StartIndex;
-        var leftNode = AdditiveExpression(skipRangeUnion, out isPureRef);
+        var leftNode = AdditiveExpression(skipRangeUnion, out kind);
         while (_la == Token.CONCAT)
         {
             Consume();
-            isPureRef = false;
+            kind = ExpressionKind.Value;
             var rightNode = AdditiveExpression(skipRangeUnion, out _);
             leftNode = _factory.BinaryNode(_context, new SymbolRange(start, _tokenSource.StartIndex), BinaryOperation.Concat, leftNode, rightNode);
         }
 
         return leftNode;
     }
-    private TNode AdditiveExpression(bool skipRangeUnion, out bool isPureRef)
+    private TNode AdditiveExpression(bool skipRangeUnion, out ExpressionKind kind)
     {
         var start = _tokenSource.StartIndex;
-        var leftNode = MultiplyingExpression(skipRangeUnion, out isPureRef);
+        var leftNode = MultiplyingExpression(skipRangeUnion, out kind);
         while (true)
         {
             BinaryOperation op;
@@ -176,16 +176,16 @@ public class FormulaParser<TScalarValue, TNode, TContext>
             }
 
             Consume();
-            isPureRef = false;
+            kind = ExpressionKind.Value;
             var rightNode = MultiplyingExpression(skipRangeUnion, out _);
             leftNode = _factory.BinaryNode(_context, new SymbolRange(start, _tokenSource.StartIndex), op, leftNode, rightNode);
         }
     }
 
-    private TNode MultiplyingExpression(bool skipRangeUnion, out bool isPureRef)
+    private TNode MultiplyingExpression(bool skipRangeUnion, out ExpressionKind kind)
     {
         var start = _tokenSource.StartIndex;
-        var leftNode = PowExpression(skipRangeUnion, out isPureRef);
+        var leftNode = PowExpression(skipRangeUnion, out kind);
         while (true)
         {
             BinaryOperation op;
@@ -202,20 +202,20 @@ public class FormulaParser<TScalarValue, TNode, TContext>
             }
 
             Consume();
-            isPureRef = false;
+            kind = ExpressionKind.Value;
             var appendNode = PowExpression(skipRangeUnion, out _);
             leftNode = _factory.BinaryNode(_context, new SymbolRange(start, _tokenSource.StartIndex), op, leftNode, appendNode);
         }
     }
 
-    private TNode PowExpression(bool skipRangeUnion, out bool isPureRef)
+    private TNode PowExpression(bool skipRangeUnion, out ExpressionKind kind)
     {
         var start = _tokenSource.StartIndex;
-        var leftNode = PercentExpression(skipRangeUnion, out isPureRef);
+        var leftNode = PercentExpression(skipRangeUnion, out kind);
         while (_la == Token.POW)
         {
             Consume();
-            isPureRef = false;
+            kind = ExpressionKind.Value;
             var rightNode = PercentExpression(skipRangeUnion, out _);
             leftNode = _factory.BinaryNode(_context, new SymbolRange(start, _tokenSource.StartIndex), BinaryOperation.Power, leftNode, rightNode);
         }
@@ -223,15 +223,15 @@ public class FormulaParser<TScalarValue, TNode, TContext>
         return leftNode;
     }
 
-    private TNode PercentExpression(bool skipRangeUnion, out bool isPureRef)
+    private TNode PercentExpression(bool skipRangeUnion, out ExpressionKind kind)
     {
         var start = _tokenSource.StartIndex;
-        var prefixAtomNode = PrefixAtomExpression(skipRangeUnion, out isPureRef);
+        var prefixAtomNode = PrefixAtomExpression(skipRangeUnion, out kind);
         var percentNode = prefixAtomNode;
         while (_la == Token.PERCENT)
         {
             Consume();
-            isPureRef = false;
+            kind = ExpressionKind.Value;
             percentNode = _factory.Unary(_context, new SymbolRange(start, _tokenSource.StartIndex), UnaryOperation.Percent, percentNode);
         }
 
@@ -257,9 +257,9 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     /// </para>
     /// </summary>
     /// <param name="skipRangeUnion">Does the method represent <c>prefix_atom_expression</c> (<c>false</c>) or <c>arg_prefix_atom_expression</c> (<c>true</c>)</param>
-    /// <param name="isPureRef">Is the expression of the node a reference expression?</param>
+    /// <param name="kind">Kind of the expression of the node.</param>
     /// <returns></returns>
-    private TNode PrefixAtomExpression(bool skipRangeUnion, out bool isPureRef)
+    private TNode PrefixAtomExpression(bool skipRangeUnion, out ExpressionKind kind)
     {
         var start = _tokenSource.StartIndex;
         UnaryOperation op;
@@ -272,17 +272,17 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                 op = UnaryOperation.Minus;
                 break;
             default:
-                return AtomExpression(skipRangeUnion, out isPureRef);
+                return AtomExpression(skipRangeUnion, out kind);
         }
 
         Consume();
         EnsureStack();
         var neutralAtom = PrefixAtomExpression(skipRangeUnion, out _);
-        isPureRef = false;
+        kind = ExpressionKind.Value;
         return _factory.Unary(_context, new SymbolRange(start, _tokenSource.StartIndex), op, neutralAtom);
     }
 
-    private TNode AtomExpression(bool skipRangeUnion, out bool isPureRef)
+    private TNode AtomExpression(bool skipRangeUnion, out ExpressionKind kind)
     {
         switch (_la)
         {
@@ -292,7 +292,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
             case Token.NUMERICAL_CONSTANT:
             case Token.STRING_CONSTANT:
             case Token.OPEN_CURLY:
-                isPureRef = false;
+                kind = ExpressionKind.Value;
                 var constantNode = Constant();
                 return constantNode;
 
@@ -301,7 +301,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                 {
                     var start = _tokenSource.StartIndex;
                     Consume();
-                    var expression = Expression(false, out isPureRef);
+                    var expression = Expression(false, out kind);
                     Match(Token.CLOSE_BRACE);
                     var nestedNode = _factory.Nested(_context, new SymbolRange(start, _tokenSource.StartIndex), expression);
 
@@ -315,8 +315,10 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     // and thus the ' ' intersection operator be valid. Of course, braces can be
                     // very nested '(((A1))) A1:B2' and when we are entering the brace, there is
                     // no way to detect whether it is ref_expression or expression.
-                    if (isPureRef)
+                    if (kind == ExpressionKind.Reference)
                     {
+                        nestedNode = LambdaCalls(start, nestedNode);
+
                         // Incorrect expectation, backtrack to the ref_expression
                         // note the passed true argument for 'replaceFirstAtom'.
                         // The nodes of the ref_expression start at the start of the nested expression.
@@ -327,13 +329,14 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                         return RefExpression(true, nestedNode);
                     }
 
-                    return nestedNode;
+                    // The braces must have only a function call, e.g. `(LAMBDA(x,x+1))(5)`. Excel refuses `(1+2)(5)`.
+                    return kind == ExpressionKind.FunctionCall ? LambdaCalls(start, nestedNode) : nestedNode;
                 }
 
             // function_call
             case Token.CELL_FUNCTION_LIST:
                 {
-                    isPureRef = false;
+                    kind = ExpressionKind.FunctionCall;
                     var start = _tokenSource.StartIndex;
                     var cellReference = TokenParser.ExtractCellFunction(GetCurrentToken());
                     Consume();
@@ -343,14 +346,14 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                 }
 
             case Token.USER_DEFINED_FUNCTION_NAME:
-                isPureRef = false;
+                kind = ExpressionKind.FunctionCall;
                 return LocalFunctionCall();
 
             default:
                 // function_call : SINGLE_SHEET_PREFIX USER_DEFINED_FUNCTION_NAME argument_list
                 if (_la == Token.SINGLE_SHEET_PREFIX && LL(1) == Token.USER_DEFINED_FUNCTION_NAME)
                 {
-                    isPureRef = false;
+                    kind = ExpressionKind.FunctionCall;
                     var start = _tokenSource.StartIndex;
                     TokenParser.ParseSingleSheetPrefix(GetCurrentToken(), out var wbIndex, out var sheetName);
                     Consume();
@@ -367,7 +370,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                 // function_call : BOOK_PREFIX USER_DEFINED_FUNCTION_NAME argument_list
                 if (_la == Token.BOOK_PREFIX && LL(1) == Token.USER_DEFINED_FUNCTION_NAME)
                 {
-                    isPureRef = false;
+                    kind = ExpressionKind.FunctionCall;
                     var start = _tokenSource.StartIndex;
                     var wbIndex = TokenParser.ParseBookPrefix(GetCurrentToken());
                     Consume();
@@ -381,11 +384,11 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                 // ref_expression 
                 if (skipRangeUnion)
                 {
-                    isPureRef = true;
+                    kind = ExpressionKind.Reference;
                     return RefImplicitExpression();
                 }
 
-                isPureRef = true;
+                kind = ExpressionKind.Reference;
                 return RefExpression();
         }
     }
@@ -619,7 +622,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     EnsureStack();
                     var refExpression = RefExpression();
                     Match(Token.CLOSE_BRACE);
-                    return _factory.Nested(_context, new SymbolRange(start, _tokenSource.StartIndex), refExpression);
+                    return LambdaCalls(start, _factory.Nested(_context, new SymbolRange(start, _tokenSource.StartIndex), refExpression));
                 }
             // cell_reference has been inlined into this switch
 
@@ -1163,20 +1166,24 @@ public class FormulaParser<TScalarValue, TNode, TContext>
         var functionName = TokenParser.ExtractLocalFunctionName(GetCurrentToken());
         Consume();
         var args = ArgumentList();
-        var range = new SymbolRange(start, _tokenSource.StartIndex);
-        return LambdaCalls(start, _factory.Function(_context, range, functionName, args));
+        var function = _factory.Function(_context, new SymbolRange(start, _tokenSource.StartIndex), functionName, args);
+
+        // Excel removes a formula with a call directly after these functions from the file.
+        if (IsLambdaCall() && TokenParser.IsFunctionWithoutLambdaResult(functionName))
+            throw UnexpectedTokenError();
+
+        return LambdaCalls(start, function);
     }
 
     /// <summary>
-    /// Parse the calls directly after a function call. The function returns a lambda, and each call can return a
+    /// Parse the calls directly after a function call or an expression in braces. This operand returns a lambda, and each call can return a
     /// lambda for the next call, e.g. <c>LAMBDA(a,LAMBDA(b,a+b))(1)(2)</c>.
     /// </summary>
-    /// <param name="start">Index of the first char of the function call in the formula.</param>
-    /// <param name="node">Node of the function call.</param>
+    /// <param name="start">Index of the first char of the operand in the formula.</param>
+    /// <param name="node">Node of the operand.</param>
     private TNode LambdaCalls(int start, TNode node)
     {
-        // A space is the intersection operator, e.g. in `IF(TRUE,A1:A3) (A2:A5)`.
-        while (_la == Token.OPEN_BRACE && !HasSpaceBeforeCurrentToken())
+        while (IsLambdaCall())
         {
             Consume();
             var args = ArgumentList();
@@ -1185,6 +1192,12 @@ public class FormulaParser<TScalarValue, TNode, TContext>
 
         return node;
     }
+
+    /// <summary>
+    /// Is the parser at the braces of a call directly after an operand? A space is the intersection operator,
+    /// e.g. in <c>IF(TRUE,A1:A3) (A2:A5)</c>.
+    /// </summary>
+    private bool IsLambdaCall() => _la == Token.OPEN_BRACE && !HasSpaceBeforeCurrentToken();
 
     private Exception UnexpectedTokenError(params int[] expectedToken)
     {
@@ -1233,4 +1246,25 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     private static string GetTokenName(int tokenType) => Token.GetSymbolName(tokenType);
 
     private string GetLaTokenName() => GetTokenName(_la);
+
+    /// <summary>
+    /// Kind of an expression. The parser uses it to find what can follow the closing brace of a nested expression.
+    /// </summary>
+    private enum ExpressionKind
+    {
+        /// <summary>
+        /// A constant or an operation with a value.
+        /// </summary>
+        Value,
+
+        /// <summary>
+        /// Only a call of a function that is not a <c>ref_function_call</c>.
+        /// </summary>
+        FunctionCall,
+
+        /// <summary>
+        /// A <c>ref_expression</c>.
+        /// </summary>
+        Reference
+    }
 }
