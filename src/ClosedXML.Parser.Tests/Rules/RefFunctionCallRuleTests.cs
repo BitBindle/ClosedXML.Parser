@@ -17,6 +17,7 @@ public class RefFunctionCallRuleTests
     }
 
     [Theory]
+    [Trait("Issue", "50")]
     [InlineData("XLOOKUP")]
     [InlineData("_xlfn.XLOOKUP")]
     [InlineData("_XLFN.xlookup")]
@@ -24,6 +25,20 @@ public class RefFunctionCallRuleTests
     [InlineData("ANCHORARRAY")]
     [InlineData("_xlfn.SINGLE")]
     [InlineData("SINGLE")]
+    [InlineData("_xlfn.IFS")]
+    [InlineData("IFS")]
+    [InlineData("_xlfn.SWITCH")]
+    [InlineData("switch")]
+    [InlineData("_xlfn.TAKE")]
+    [InlineData("TAKE")]
+    [InlineData("_xlfn.DROP")]
+    [InlineData("DROP")]
+    [InlineData("_xlfn.LET")]
+    [InlineData("LET")]
+    [InlineData("_xlfn.LAMBDA")]
+    [InlineData("LAMBDA")]
+    [InlineData("_xlfn.TRIMRANGE")]
+    [InlineData("TRIMRANGE")]
     public void Future_ref_function_is_operand_of_reference_operator(string name)
     {
         var a1 = new ReferenceNode(new ReferenceArea(new RowCol(1, 1, A1)));
@@ -60,6 +75,10 @@ public class RefFunctionCallRuleTests
     [InlineData("XLOOKUPS(A1):A1")]
     [InlineData("_xlfn.XMATCH(A1):A1")]
     [InlineData("SHEET1(A1):A1")]
+    [InlineData("CHOOSEROWS(A1,1):A1")]
+    [InlineData("IFERROR(A1,1):A1")]
+    [InlineData("LEN(A1):A1")]
+    [InlineData("TRUNC(A1):A1")]
     [InlineData("OBJECT(A1):A1")]
     public void Other_function_is_not_operand_of_reference_operator(string formula)
     {

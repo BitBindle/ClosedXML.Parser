@@ -126,6 +126,11 @@ public class AstFactoryTests
     [InlineData("2+LAMBDA(x,x)( 7 )+2", 2, 18)]
     [InlineData("2+IF(TRUE,F)(7)+2", 2, 15)]
     [InlineData("F(1)(2)(3)", 0, 10)]
+    [InlineData("2+(LAMBDA(x,x))( 7 )+2", 2, 20)]
+    [InlineData("1+((name))(7)*2", 2, 13)]
+
+    // The opening brace includes the space of the operator.
+    [InlineData("A1 (B1)(2)", 2, 10)]
     [Trait("Issue", "48")]
     public void LambdaCallRange(string formula, int start, int end)
     {

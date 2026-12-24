@@ -54,12 +54,85 @@ public class LambdaCallRuleTests
     [InlineData("F(1) (2)")]
     [InlineData("LAMBDA(x,x) (2)")]
     [InlineData("A1:B2(1)(2)")]
-    [InlineData("(A1)(2)")]
+    [InlineData("(A1) (2)")]
+    [InlineData("(F(1)) (2)")]
+    [InlineData("(1+2)(5)")]
+    [InlineData("(1)(5)")]
+    [InlineData("(-F(1))(5)")]
+    [InlineData("(F(1)%)(5)")]
+    [InlineData("(F(1)+1)(5)")]
+    [InlineData("(1+F(1))(5)")]
+    [InlineData("((F(1)+1))(5)")]
+    [InlineData("({1,2})(5)")]
+    [InlineData("SUM((1+2)(5))")]
+    [InlineData("(F(1))(2")]
     [InlineData("1(2)")]
     [InlineData("F(1)(2")]
     public void Other_text_is_not_a_call(string formula)
     {
-        Assert.Throws<ParsingException>(() => FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaA1(formula, new Ctx(), new F()));
+        Assert.Throws<ParsingException>(() => Parse(formula));
+    }
+
+    [Theory]
+    [Trait("Issue", "50")]
+    [InlineData("IFNA")]
+    [InlineData("_xlfn.IFNA")]
+    [InlineData("_XLFN.ifna")]
+    [InlineData("IFERROR")]
+    [InlineData("iferror")]
+    public void Call_can_not_follow_function_that_excel_refuses(string name)
+    {
+        Assert.Throws<ParsingException>(() => Parse($"{name}(LAMBDA(x,x),1)(5)"));
+        Assert.Throws<ParsingException>(() => Parse($"SUM(1,{name}(LAMBDA(x,x),1)(5))"));
+        Assert.Throws<ParsingException>(() => Parse($"({name}(LAMBDA(x,x),1))(5)"));
+        Assert.Throws<ParsingException>(() => Parse($"(({name}(LAMBDA(x,x),1)))(5)"));
+
+        AssertFormula.SingleNodeParsed($"{name}(1,2)", Function(name, One, Two));
+        AssertFormula.SingleNodeParsed($"({name}(1,2))", Function(name, One, Two));
+        AssertFormula.SingleNodeParsed($"Sheet!{name}(1)(2)", Call(new FunctionNode("Sheet", name) { Children = [One] }, Two));
+    }
+
+    [Theory]
+    [Trait("Issue", "50")]
+    [MemberData(nameof(FunctionCalls))]
+    public void Call_can_follow_function_call_in_braces(string functionCall, AstNode function)
+    {
+        AssertParsed($"({functionCall})(2)", Call(function, Two));
+        AssertParsed($"(({functionCall}))(2)", Call(function, Two));
+        AssertParsed($"({functionCall})()", Call(function));
+        AssertParsed($"({functionCall})\n(2)", Call(function, Two));
+        AssertParsed($"({functionCall})(1)(2)", Call(Call(function, One), Two));
+        AssertParsed($"(({functionCall})(1))(2)", Call(Call(function, One), Two));
+        AssertParsed($"SUM(({functionCall})(2),1)", Function("SUM", Call(function, Two), One));
+        AssertParsed($"1+({functionCall})(2)%", new BinaryNode(BinaryOperation.Addition, One, new UnaryNode(UnaryOperation.Percent, Call(function, Two))));
+    }
+
+    [Theory]
+    [Trait("Issue", "50")]
+    [InlineData("(name)")]
+    [InlineData("((name))")]
+    public void Call_can_follow_reference_in_braces(string reference)
+    {
+        var call = Call(new NameNode("name"), Two);
+        AssertParsed($"{reference}(2)", call);
+        AssertParsed($"SUM({reference}(2),1)", Function("SUM", call, One));
+        AssertParsed($"{reference}(1)(2)", Call(Call(new NameNode("name"), One), Two));
+        AssertParsed($"{reference}(2):A1", new BinaryNode(BinaryOperation.Range, call, CellA1));
+        AssertParsed($"SUM({reference}(2):A1)", Function("SUM", new BinaryNode(BinaryOperation.Range, call, CellA1)));
+        AssertParsed($"A1:{reference}(2)", new BinaryNode(BinaryOperation.Range, CellA1, call));
+        AssertParsed($"{reference}(2)+1", new BinaryNode(BinaryOperation.Addition, call, One));
+        AssertParsed("(A1)(2)", Call(CellA1, Two));
+
+        // The grammar can't see a space before an opening brace.
+        AssertFormula.SingleNodeParsed($"A1 {reference}(2)", new BinaryNode(BinaryOperation.Intersection, CellA1, call));
+    }
+
+    [Fact]
+    [Trait("Issue", "50")]
+    public void Space_after_braces_is_intersection()
+    {
+        AssertParsed("(A1) (A1)", new BinaryNode(BinaryOperation.Intersection, CellA1, CellA1));
+        AssertParsed("A1:(A1) (A1)", new BinaryNode(BinaryOperation.Intersection, new BinaryNode(BinaryOperation.Range, CellA1, CellA1), CellA1));
     }
 
     [Fact]
@@ -78,8 +151,10 @@ public class LambdaCallRuleTests
     public void Grammar_reads_each_type_of_argument(string formula)
     {
         AssertFormula.CstParsed(formula);
-        FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaA1(formula, new Ctx(), new F());
+        Parse(formula);
     }
+
+    private static AstNode Parse(string formula) => FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaA1(formula, new Ctx(), new F());
 
     private static LambdaCallNode Call(AstNode function, params AstNode[] args) => new() { Children = [function, .. args] };
 

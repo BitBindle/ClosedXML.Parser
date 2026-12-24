@@ -171,18 +171,41 @@ internal static class TokenParser
     /// <param name="functionNameWithBrace">A <see cref="Token.USER_DEFINED_FUNCTION_NAME"/> token.</param>
     internal static bool IsFutureRefFunction(ReadOnlySpan<char> functionNameWithBrace)
     {
-        const string futurePrefix = "_xlfn.";
-        var name = ExtractLocalFunctionName(functionNameWithBrace);
-        if (name.StartsWith(futurePrefix, StringComparison.OrdinalIgnoreCase))
-            name = name.Slice(futurePrefix.Length);
-
+        var name = RemoveFuturePrefix(ExtractLocalFunctionName(functionNameWithBrace));
         return name.Length switch
         {
-            6 => name.Equals("SINGLE", StringComparison.OrdinalIgnoreCase),
-            7 => name.Equals("XLOOKUP", StringComparison.OrdinalIgnoreCase),
-            11 => name.Equals("ANCHORARRAY", StringComparison.OrdinalIgnoreCase),
+            3 => IsName(name, "IFS") || IsName(name, "LET"),
+            4 => IsName(name, "DROP") || IsName(name, "TAKE"),
+            6 => IsName(name, "LAMBDA") || IsName(name, "SINGLE") || IsName(name, "SWITCH"),
+            7 => IsName(name, "XLOOKUP"),
+            9 => IsName(name, "TRIMRANGE"),
+            11 => IsName(name, "ANCHORARRAY"),
             _ => false
         };
+    }
+
+    /// <summary>
+    /// Does Excel refuse a call directly after the function? Examples are <c>IFNA(A1,1)(5)</c> and
+    /// <c>IFERROR(A1,1)(5)</c>.
+    /// </summary>
+    /// <param name="functionName">Name of the function, without the brace.</param>
+    internal static bool IsFunctionWithoutLambdaResult(ReadOnlySpan<char> functionName)
+    {
+        var name = RemoveFuturePrefix(functionName);
+        return IsName(name, "IFERROR") || IsName(name, "IFNA");
+    }
+
+    private static ReadOnlySpan<char> RemoveFuturePrefix(ReadOnlySpan<char> functionName)
+    {
+        const string futurePrefix = "_xlfn.";
+        return functionName.StartsWith(futurePrefix, StringComparison.OrdinalIgnoreCase)
+            ? functionName.Slice(futurePrefix.Length)
+            : functionName;
+    }
+
+    private static bool IsName(ReadOnlySpan<char> functionName, string name)
+    {
+        return functionName.Equals(name, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static ReferenceArea ParseReference(ReadOnlySpan<char> input, bool isA1)
