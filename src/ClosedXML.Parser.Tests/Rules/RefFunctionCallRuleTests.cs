@@ -35,6 +35,11 @@ public class RefFunctionCallRuleTests
         AssertFormula.SingleNodeParsed($"A1 {name}(A1)", new BinaryNode(BinaryOperation.Intersection, a1, function));
         AssertFormula.SingleNodeParsed($"({name}(A1),A1)", new BinaryNode(BinaryOperation.Union, function, a1));
         AssertFormula.SingleNodeParsed($"{name}(A1)#", new UnaryNode(UnaryOperation.SpillRange, function));
+        AssertFormula.SingleNodeParsed($"({name}(A1)):A1", new BinaryNode(BinaryOperation.Range, function, a1));
+        AssertFormula.SingleNodeParsed($"SUM(({name}(A1)) A1)", new FunctionNode("SUM")
+        {
+            Children = new AstNode[] { new BinaryNode(BinaryOperation.Intersection, function, a1) }
+        });
         AssertFormula.SingleNodeParsed($"@{name}(A1)", new UnaryNode(UnaryOperation.ImplicitIntersection, function));
         AssertFormula.SingleNodeParsed($"SUM({name}(A1):A1)", new FunctionNode("SUM")
         {

@@ -381,7 +381,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                 if (skipRangeUnion)
                 {
                     isPureRef = true;
-                    return RefIntersectionExpression();
+                    return RefImplicitExpression();
                 }
 
                 isPureRef = true;

@@ -48,4 +48,24 @@ public class RefImplicitExpressionRuleTests
                     new ReferenceNode(new ReferenceArea(2, 2, A1))));
         AssertFormula.SingleNodeParsed("(A1),@B2", unionWithIntersectB2);
     }
+
+    [Fact]
+    public void Implicit_intersection_operator_is_parsed_in_argument()
+    {
+        var a1 = new ReferenceNode(new ReferenceArea(1, 1, A1));
+        var intersectA1 = new UnaryNode(UnaryOperation.ImplicitIntersection, a1);
+        AssertFormula.SingleNodeParsed("SUM(@A1,-@A1)", new FunctionNode("SUM")
+        {
+            Children = new AstNode[] { intersectA1, new UnaryNode(UnaryOperation.Minus, intersectA1) }
+        });
+        AssertFormula.SingleNodeParsed("SUM(1+@A1 A1)", new FunctionNode("SUM")
+        {
+            Children = new AstNode[]
+            {
+                new BinaryNode(BinaryOperation.Addition,
+                    new ValueNode(1),
+                    new UnaryNode(UnaryOperation.ImplicitIntersection, new BinaryNode(BinaryOperation.Intersection, a1, a1)))
+            }
+        });
+    }
 }
