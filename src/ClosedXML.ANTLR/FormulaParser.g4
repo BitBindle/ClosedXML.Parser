@@ -240,6 +240,7 @@ table_name
 
 /* ---------------------------- Function calls ----------------------------- */
 
+// The C# parser also reads the future functions XLOOKUP, ANCHORARRAY and SINGLE as a REF_FUNCTION_LIST token.
 ref_function_call
         : REF_FUNCTION_LIST argument_list
         ;
