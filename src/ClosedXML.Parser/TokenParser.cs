@@ -164,6 +164,27 @@ internal static class TokenParser
         return functionName;
     }
 
+    /// <summary>
+    /// Is the token a call of a future function that can give a reference? The result can then be an operand of
+    /// a reference operator. The name can be without the prefix, because a user does not see the prefix.
+    /// </summary>
+    /// <param name="functionNameWithBrace">A <see cref="Token.USER_DEFINED_FUNCTION_NAME"/> token.</param>
+    internal static bool IsFutureRefFunction(ReadOnlySpan<char> functionNameWithBrace)
+    {
+        const string futurePrefix = "_xlfn.";
+        var name = ExtractLocalFunctionName(functionNameWithBrace);
+        if (name.StartsWith(futurePrefix, StringComparison.OrdinalIgnoreCase))
+            name = name.Slice(futurePrefix.Length);
+
+        return name.Length switch
+        {
+            6 => name.Equals("SINGLE", StringComparison.OrdinalIgnoreCase),
+            7 => name.Equals("XLOOKUP", StringComparison.OrdinalIgnoreCase),
+            11 => name.Equals("ANCHORARRAY", StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
+    }
+
     internal static ReferenceArea ParseReference(ReadOnlySpan<char> input, bool isA1)
     {
         return isA1 ? ParseA1Reference(input) : ParseR1C1Reference(input);

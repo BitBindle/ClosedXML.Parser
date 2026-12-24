@@ -1085,6 +1085,10 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     {
         _tokenSource = _tokens[++_tokenIndex];
         _la = _tokenSource.SymbolId;
+
+        // The lexer knows only the reference functions of the original Excel function list.
+        if (_la == Token.USER_DEFINED_FUNCTION_NAME && TokenParser.IsFutureRefFunction(GetCurrentToken()))
+            _la = Token.REF_FUNCTION_LIST;
     }
 
     private int LL(int lookAhead)
