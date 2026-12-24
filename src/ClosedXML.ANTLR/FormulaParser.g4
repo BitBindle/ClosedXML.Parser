@@ -253,6 +253,7 @@ function_call
  * The arguments of a call of a lambda that a function returns, e.g. `(5)` in `LAMBDA(x,x+1)(5)`.
  * In the C# parser, a space before the brace is the intersection operator. This grammar can't see the space,
  * because the CLOSE_BRACE token includes it. Thus it reads `IF(1) (A1)` as a call, not as an intersection.
+ * It also reads `F(1) (2)` as a call, but the C# parser gives an error.
  */
 lambda_arguments
         : OPEN_BRACE argument_list

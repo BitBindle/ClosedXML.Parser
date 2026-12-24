@@ -69,8 +69,6 @@ public class RefModVisitorTests
 
     [Theory]
     [InlineData("Old!F(5)", "Old", null, "#REF!")]
-    [InlineData("1+Old!F(5)(6)(7)", "Old", null, "1+#REF!")]
-    [InlineData("Old!F(5)(6)", "Old", "New", "New!F(5)(6)")]
     [InlineData("Old!F(7)", "Old", "Shiny", "Shiny!F(7)")]
     public void SheetFunction_can_modify_sheet(string formula, string oldSheetName, string? newSheetName, string modifiedFormula)
     {
@@ -148,6 +146,16 @@ public class RefModVisitorTests
     public void Bang_references_is_modified(string formula, string reference, string? replacement, string modifiedFormula)
     {
         var factory = new ShiftReferenceVisitor { ReferenceMap = { { reference, replacement } } };
+        AssertChangesA1(formula, factory, modifiedFormula);
+    }
+
+    [Theory]
+    [Trait("Issue", "48")]
+    [InlineData("1+Old!F(5)(6)(7)", null, "1+#REF!")]
+    [InlineData("Old!F(5)(6)", "New", "New!F(5)(6)")]
+    public void Lambda_call_after_function_of_sheet_is_modified(string formula, string? newSheetName, string modifiedFormula)
+    {
+        var factory = new FormulaVisitor { SheetMap = { { "Old", newSheetName } } };
         AssertChangesA1(formula, factory, modifiedFormula);
     }
 

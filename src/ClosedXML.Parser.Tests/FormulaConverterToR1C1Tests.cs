@@ -152,10 +152,16 @@ public class FormulaConverterToR1C1Tests
     [Theory]
     [InlineData("$A$5(TRUE,7)", 10, 15, "R5C1(TRUE,7)")]
     [InlineData("$A$5(TRUE ,  7)", 10, 15, "R5C1(TRUE ,  7)")]
-    [InlineData("$A$5(1)($B$2)(3)", 10, 15, "R5C1(1)(R2C2)(3)")]
     public void CellFunction(string a1, int row, int col, string r1c1)
     {
         Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, row, col));
+    }
+
+    [Fact]
+    [Trait("Issue", "48")]
+    public void Lambda_call_after_cell_function_is_converted()
+    {
+        Assert.Equal("R5C1(1)(R2C2)(3)", FormulaConverter.ToR1C1("$A$5(1)($B$2)(3)", 10, 15));
     }
 
     [Theory]
