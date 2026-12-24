@@ -151,6 +151,16 @@ public class RefModVisitorTests
         AssertChangesA1(formula, factory, modifiedFormula);
     }
 
+    [Theory]
+    [Trait("Issue", "48")]
+    [InlineData(null, "1+#REF!")]
+    [InlineData("C4", "1+C4(1)(2)")]
+    public void Lambda_call_after_cell_function_is_modified(string? replacement, string modifiedFormula)
+    {
+        var factory = new ShiftReferenceVisitor { ReferenceMap = { { "B3", replacement } } };
+        AssertChangesA1("1+B3(1)(2)", factory, modifiedFormula);
+    }
+
     [Fact]
     public void Log10_is_not_interpreted_as_cell_function()
     {

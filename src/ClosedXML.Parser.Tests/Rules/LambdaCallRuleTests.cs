@@ -53,13 +53,32 @@ public class LambdaCallRuleTests
     [Theory]
     [InlineData("F(1) (2)")]
     [InlineData("LAMBDA(x,x) (2)")]
-    [InlineData("A1:B2(1)(2)(")]
+    [InlineData("A1:B2(1)(2)")]
     [InlineData("(A1)(2)")]
     [InlineData("1(2)")]
     [InlineData("F(1)(2")]
     public void Other_text_is_not_a_call(string formula)
     {
         Assert.Throws<ParsingException>(() => FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaA1(formula, new Ctx(), new F()));
+    }
+
+    [Fact]
+    public void Display_text_of_call_node_is_the_braces()
+    {
+        Assert.Equal("()", Call(Function("F"), One).GetDisplayString(A1));
+    }
+
+    [Theory]
+    [InlineData("F({1,2;3,4})({\"a\",TRUE,#N/A,#REF!,-1})")]
+    [InlineData("F(Table[Column])([Column],[1]!Table[Column])")]
+    [InlineData("F(Sheet!A1,Jan:Feb!A1)([1]Sheet!A1,[1]Jan:Feb!A1,!A1)")]
+    [InlineData("F(Name,A1#)(Sheet!Name,[1]!Name)")]
+    [InlineData("F(A:B,1:2)(@A1,(A1,B2),#REF!A1)")]
+    [InlineData("F(1<2,3&4)(5^6*7/8,9%,+1,,)")]
+    public void Grammar_reads_each_type_of_argument(string formula)
+    {
+        AssertFormula.CstParsed(formula);
+        FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaA1(formula, new Ctx(), new F());
     }
 
     private static LambdaCallNode Call(AstNode function, params AstNode[] args) => new() { Children = [function, .. args] };
