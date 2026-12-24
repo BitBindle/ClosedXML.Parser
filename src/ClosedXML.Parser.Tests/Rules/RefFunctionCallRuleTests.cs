@@ -17,6 +17,7 @@ public class RefFunctionCallRuleTests
     }
 
     [Theory]
+    [Trait("Issue", "50")]
     [InlineData("XLOOKUP")]
     [InlineData("_xlfn.XLOOKUP")]
     [InlineData("_XLFN.xlookup")]

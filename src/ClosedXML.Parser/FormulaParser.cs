@@ -346,7 +346,10 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                 }
 
             case Token.USER_DEFINED_FUNCTION_NAME:
-                kind = ExpressionKind.FunctionCall;
+                // Excel refuses a call directly after these functions, so braces do not permit the call.
+                kind = TokenParser.IsFunctionWithoutLambdaResult(TokenParser.ExtractLocalFunctionName(GetCurrentToken()))
+                    ? ExpressionKind.Value
+                    : ExpressionKind.FunctionCall;
                 return LocalFunctionCall();
 
             default:
@@ -1176,8 +1179,8 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     }
 
     /// <summary>
-    /// Parse the calls directly after a function call or an expression in braces. This operand returns a lambda, and each call can return a
-    /// lambda for the next call, e.g. <c>LAMBDA(a,LAMBDA(b,a+b))(1)(2)</c>.
+    /// Parse the calls directly after a function call or an expression in braces. This operand returns a lambda,
+    /// and each call can return a lambda for the next call, e.g. <c>LAMBDA(a,LAMBDA(b,a+b))(1)(2)</c>.
     /// </summary>
     /// <param name="start">Index of the first char of the operand in the formula.</param>
     /// <param name="node">Node of the operand.</param>
@@ -1253,7 +1256,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     private enum ExpressionKind
     {
         /// <summary>
-        /// A constant or an operation with a value.
+        /// A constant, an operation with a value, or a call of a function that can't return a lambda.
         /// </summary>
         Value,
 

@@ -74,6 +74,7 @@ public class LambdaCallRuleTests
     }
 
     [Theory]
+    [Trait("Issue", "50")]
     [InlineData("IFNA")]
     [InlineData("_xlfn.IFNA")]
     [InlineData("_XLFN.ifna")]
@@ -83,8 +84,11 @@ public class LambdaCallRuleTests
     {
         Assert.Throws<ParsingException>(() => Parse($"{name}(LAMBDA(x,x),1)(5)"));
         Assert.Throws<ParsingException>(() => Parse($"SUM(1,{name}(LAMBDA(x,x),1)(5))"));
+        Assert.Throws<ParsingException>(() => Parse($"({name}(LAMBDA(x,x),1))(5)"));
+        Assert.Throws<ParsingException>(() => Parse($"(({name}(LAMBDA(x,x),1)))(5)"));
 
         AssertFormula.SingleNodeParsed($"{name}(1,2)", Function(name, One, Two));
+        AssertFormula.SingleNodeParsed($"({name}(1,2))", Function(name, One, Two));
         AssertFormula.SingleNodeParsed($"Sheet!{name}(1)(2)", Call(new FunctionNode("Sheet", name) { Children = [One] }, Two));
     }
 

@@ -223,19 +223,20 @@ public interface IAstFactory<TScalarValue, TNode, in TContext>
     TNode CellFunction(TContext context, SymbolRange range, RowCol cell, IReadOnlyList<TNode> arguments);
 
     /// <summary>
-    /// Create a node for a call of a lambda that a function returns, e.g. <c>LAMBDA(x,x+1)(5)</c>.
+    /// Create a node for a call of a lambda directly after an operand. The operand is a function call,
+    /// e.g. <c>LAMBDA(x,x+1)(5)</c>, or a function call or a reference in braces, e.g. <c>(name)(5)</c>.
     /// </summary>
     /// <remarks>
     /// A factory that does not implement this method can't create a node for such a formula. The default
     /// implementation throws <see cref="ParsingException"/>.
     /// </remarks>
     /// <param name="context">User supplied context for parsing a tree that is an argument of a parsing method.</param>
-    /// <param name="range">Range in a formula that contains the function, its arguments and the arguments of the lambda.</param>
-    /// <param name="function">Node of the function that returns the lambda. For <c>F(1)(2)(3)</c>, it is the node of <c>F(1)(2)</c>.</param>
+    /// <param name="range">Range in a formula that contains the operand and the arguments of the lambda.</param>
+    /// <param name="function">Node of the operand that returns the lambda. For <c>F(1)(2)(3)</c>, it is the node of <c>F(1)(2)</c>. For an operand in braces, it is the result of <see cref="Nested"/>.</param>
     /// <param name="arguments">Nodes of the arguments to pass to the lambda.</param>
     TNode LambdaCall(TContext context, SymbolRange range, TNode function, IReadOnlyList<TNode> arguments)
     {
-        throw new ParsingException($"The factory does not support a call of a lambda directly after a function (index {range.Start}).");
+        throw new ParsingException($"The factory does not support a call of a lambda directly after an operand (index {range.Start}).");
     }
 
     /// <summary>
