@@ -123,6 +123,26 @@ public class AstFactoryTests
     }
 
     [Theory]
+    [InlineData("2+LAMBDA(x,x)( 7 )+2", 2, 18)]
+    [InlineData("2+IF(TRUE,F)(7)+2", 2, 15)]
+    [InlineData("F(1)(2)(3)", 0, 10)]
+    [Trait("Issue", "48")]
+    public void LambdaCallRange(string formula, int start, int end)
+    {
+        var result = new Result();
+        FormulaParser<object?, string, Result>.CellFormulaA1(formula, result, new LambdaCallVisitor());
+        Assert.Equal(new SymbolRange(start, end), result.Value);
+    }
+
+    [Fact]
+    [Trait("Issue", "48")]
+    public void Factory_without_lambda_call_throws_parsing_exception()
+    {
+        var ex = Assert.Throws<ParsingException>(() => FormulaParser<object?, string, Result>.CellFormulaA1("1+F(1)(2)", new Result(), new CellFunctionVisitor()));
+        Assert.Contains("(index 2)", ex.Message);
+    }
+
+    [Theory]
     [InlineData("2+[Column]", 2, 10)]
     public void StructureReferenceNoTableRange(string formula, int start, int end)
     {
@@ -347,6 +367,15 @@ public class AstFactoryTests
     private class CellFunctionVisitor : BaseVisitor
     {
         public override string CellFunction(Result context, SymbolRange range, RowCol cell, IReadOnlyList<string> arguments)
+        {
+            context.Value = range;
+            return string.Empty;
+        }
+    }
+
+    private class LambdaCallVisitor : BaseVisitor, IAstFactory<object?, string, Result>
+    {
+        public string LambdaCall(Result context, SymbolRange range, string function, IReadOnlyList<string> arguments)
         {
             context.Value = range;
             return string.Empty;

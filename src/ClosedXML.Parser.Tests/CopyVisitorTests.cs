@@ -51,6 +51,17 @@ public class CopyVisitorTests
     }
 
     [Theory]
+    [Trait("Issue", "48")]
+    [InlineData("LAMBDA( x, x+1 )( A1 )", "LAMBDA( x, x+1 )( D4 )")]
+    [InlineData("LAMBDA(x,x+A1)(5)", "LAMBDA(x,x+D4)(5)")]
+    [InlineData("F(A1)(B2)( A1, )()", "F(D4)(B2)( D4, )()")]
+    [InlineData("F(1)( )(2)", "F(1)( )(2)")]
+    public void Changed_reference_changes_text_of_lambda_call(string formula, string expected)
+    {
+        AssertChangesA1(formula, new MoveA1Visitor(), expected);
+    }
+
+    [Theory]
     [Trait("Issue", "32")]
     [InlineData("Table1[Col']]")]
     [InlineData("Table1[Col'[]")]

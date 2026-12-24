@@ -69,6 +69,8 @@ public class RefModVisitorTests
 
     [Theory]
     [InlineData("Old!F(5)", "Old", null, "#REF!")]
+    [InlineData("1+Old!F(5)(6)(7)", "Old", null, "1+#REF!")]
+    [InlineData("Old!F(5)(6)", "Old", "New", "New!F(5)(6)")]
     [InlineData("Old!F(7)", "Old", "Shiny", "Shiny!F(7)")]
     public void SheetFunction_can_modify_sheet(string formula, string oldSheetName, string? newSheetName, string modifiedFormula)
     {

@@ -242,9 +242,17 @@ table_name
 
 // The C# parser also reads the future functions XLOOKUP, ANCHORARRAY and SINGLE as a REF_FUNCTION_LIST token.
 ref_function_call
-        : REF_FUNCTION_LIST argument_list
+        : REF_FUNCTION_LIST argument_list lambda_arguments*
         ;
 
 function_call
-        : (/*FUNCTION_LIST | FUTURE_FUNCTION_LIST |*/ CELL_FUNCTION_LIST | (SINGLE_SHEET_PREFIX | BOOK_PREFIX)? USER_DEFINED_FUNCTION_NAME) argument_list
+        : (/*FUNCTION_LIST | FUTURE_FUNCTION_LIST |*/ CELL_FUNCTION_LIST | (SINGLE_SHEET_PREFIX | BOOK_PREFIX)? USER_DEFINED_FUNCTION_NAME) argument_list lambda_arguments*
+        ;
+
+/*
+ * The arguments of a call of a lambda that a function returns, e.g. `(5)` in `LAMBDA(x,x+1)(5)`.
+ * The C# parser does not accept a space before the brace, because the space is the intersection operator.
+ */
+lambda_arguments
+        : OPEN_BRACE argument_list
         ;

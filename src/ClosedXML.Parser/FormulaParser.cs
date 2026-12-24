@@ -339,7 +339,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     Consume();
                     var args = ArgumentList();
                     var range = new SymbolRange(start, _tokenSource.StartIndex);
-                    return _factory.CellFunction(_context, range, cellReference, args);
+                    return LambdaCalls(start, _factory.CellFunction(_context, range, cellReference, args));
                 }
 
             case Token.USER_DEFINED_FUNCTION_NAME:
@@ -358,9 +358,10 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     Consume();
                     var args = ArgumentList();
                     var range = new SymbolRange(start, _tokenSource.StartIndex);
-                    return wbIndex is null
+                    var function = wbIndex is null
                         ? _factory.Function(_context, range, sheetName, functionName, args)
                         : _factory.ExternalFunction(_context, range, wbIndex.Value, sheetName, functionName, args);
+                    return LambdaCalls(start, function);
                 }
 
                 // function_call : BOOK_PREFIX USER_DEFINED_FUNCTION_NAME argument_list
@@ -374,7 +375,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     Consume();
                     var args = ArgumentList();
                     var range = new SymbolRange(start, _tokenSource.StartIndex);
-                    return _factory.ExternalFunction(_context, range, wbIndex, functionName, args);
+                    return LambdaCalls(start, _factory.ExternalFunction(_context, range, wbIndex, functionName, args));
                 }
 
                 // ref_expression 
@@ -1163,7 +1164,26 @@ public class FormulaParser<TScalarValue, TNode, TContext>
         Consume();
         var args = ArgumentList();
         var range = new SymbolRange(start, _tokenSource.StartIndex);
-        return _factory.Function(_context, range, functionName, args);
+        return LambdaCalls(start, _factory.Function(_context, range, functionName, args));
+    }
+
+    /// <summary>
+    /// Parse the calls directly after a function call. The function returns a lambda, and each call can return a
+    /// lambda for the next call, e.g. <c>LAMBDA(a,LAMBDA(b,a+b))(1)(2)</c>.
+    /// </summary>
+    /// <param name="start">Index of the first char of the function call in the formula.</param>
+    /// <param name="node">Node of the function call.</param>
+    private TNode LambdaCalls(int start, TNode node)
+    {
+        // A space is the intersection operator, e.g. in `IF(TRUE,A1:A3) (A2:A5)`.
+        while (_la == Token.OPEN_BRACE && !HasSpaceBeforeCurrentToken())
+        {
+            Consume();
+            var args = ArgumentList();
+            node = _factory.LambdaCall(_context, new SymbolRange(start, _tokenSource.StartIndex), node, args);
+        }
+
+        return node;
     }
 
     private Exception UnexpectedTokenError(params int[] expectedToken)

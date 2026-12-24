@@ -219,6 +219,16 @@ public class RefModVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, M
     }
 
     /// <inheritdoc />
+    public TransformedSymbol LambdaCall(ModContext ctx, SymbolRange range, TransformedSymbol function, IReadOnlyList<TransformedSymbol> arguments)
+    {
+        // The function of a deleted sheet or cell is an error, and `#REF!(1)` is not a valid formula.
+        if (function.AsSpan().SequenceEqual(REF_ERROR))
+            return TransformedSymbol.ToText(ctx.Formula, range, REF_ERROR);
+
+        return s_copyVisitor.LambdaCall(ctx, range, function, arguments);
+    }
+
+    /// <inheritdoc />
     public TransformedSymbol StructureReference(ModContext ctx, SymbolRange range, StructuredReferenceArea area, ReadOnlySpan<char> firstColumn, ReadOnlySpan<char> lastColumn)
     {
         return s_copyVisitor.StructureReference(ctx, range, area, firstColumn, lastColumn);

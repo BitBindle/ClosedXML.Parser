@@ -133,6 +133,11 @@ public class F : IAstFactory<ScalarValue, AstNode, Ctx>
         };
     }
 
+    public AstNode LambdaCall(Ctx _, SymbolRange range, AstNode function, IReadOnlyList<AstNode> args)
+    {
+        return new LambdaCallNode { Children = [function, .. args] };
+    }
+
     public AstNode Name(Ctx _, SymbolRange range, ReadOnlySpan<char> name)
     {
         return new NameNode(name.ToString());
