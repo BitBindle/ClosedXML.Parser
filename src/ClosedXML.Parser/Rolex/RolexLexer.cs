@@ -43,12 +43,13 @@ internal class RolexLexer
     public static int GetTokensA1(ReadOnlySpan<char> formula, Span<Token> tokens)
     {
         var count = 0;
+        var failedLoop = FailedLoop.None;
         for (var i = 0; i < formula.Length;)
         {
             if (count == tokens.Length)
                 return count;
 
-            var (symbolId, length) = GetToken(formula, i, RolexA1Dfa.DfaTable);
+            var (symbolId, length) = GetToken(formula, i, RolexA1Dfa.DfaTable, ref failedLoop);
             tokens[count++] = new Token(symbolId, i, length);
             if (symbolId < 0)
                 return count;
@@ -66,9 +67,10 @@ internal class RolexLexer
     private static List<Token> GetTokens(ReadOnlySpan<char> formula, DfaEntry[] lexerDfa)
     {
         var tokens = new List<Token>(GetInitialCapacity(formula.Length));
+        var failedLoop = FailedLoop.None;
         for (var i = 0; i < formula.Length;)
         {
-            var (symbolId, length) = GetToken(formula, i, lexerDfa);
+            var (symbolId, length) = GetToken(formula, i, lexerDfa, ref failedLoop);
             tokens.Add(new Token(symbolId, i, length));
             if (symbolId < 0)
             {
@@ -113,9 +115,21 @@ internal class RolexLexer
         return c;
     }
 
-    private static (int SymbolId, int Length) GetToken(ReadOnlySpan<char> input, int startIdx, DfaEntry[] dfaTable)
+    /// <summary>
+    /// Get the longest token that starts at <paramref name="startIdx"/>.
+    /// </summary>
+    /// <param name="input">Formula to parse.</param>
+    /// <param name="startIdx">The start of the token.</param>
+    /// <param name="dfaTable">The DFA of the lexer.</param>
+    /// <param name="failedLoop">
+    /// The last failed loop of the previous tokens of the same formula. The method updates it.
+    /// </param>
+    private static (int SymbolId, int Length) GetToken(ReadOnlySpan<char> input, int startIdx, DfaEntry[] dfaTable, ref FailedLoop failedLoop)
     {
         int dfaState = 0;
+
+        // The index at which the DFA came into the current state. A loop keeps the index.
+        var stateStartIndex = startIdx;
 
         // Best token and its length found so far
         var symbolId = Token.ErrorSymbolId;
@@ -123,6 +137,11 @@ internal class RolexLexer
 
         for (var idx = startIdx; idx < input.Length;)
         {
+            // A previous scan read the same text from the same state and found no token.
+            if (failedLoop.Contains(dfaState, idx))
+                return GetBestToken(symbolId, startIdx, symbolEndIndex);
+
+            var chIndex = idx;
             var ch = Next(input, ref idx);
 
             // We are at some state and are looking for another state
@@ -156,15 +175,16 @@ internal class RolexLexer
             // No valid transition was found from dfaState
             if (nextDfaState == -1)
             {
-                // Return best symbolId. If nothing was yet found, it returns -2 as an error.
-                if (symbolId < 0)
-                    return (Token.ErrorSymbolId, 0);
+                if (dfaTable[dfaState].AcceptSymbolId == -1)
+                    failedLoop = new FailedLoop(dfaState, stateStartIndex, chIndex);
 
-                // Adjust symbol because ANTLR and Rolex are 1 off
-                return (symbolId + 1, symbolEndIndex - startIdx);
+                return GetBestToken(symbolId, startIdx, symbolEndIndex);
             }
 
             // There is a valid transition.
+            if (nextDfaState != dfaState)
+                stateStartIndex = idx;
+
             dfaState = nextDfaState;
             var currentSymbolId = dfaTable[dfaState].AcceptSymbolId;
 
@@ -176,16 +196,43 @@ internal class RolexLexer
             }
         }
 
-        // We are at the end of the input. If there is a valid symbol, return it.
-        if (symbolId >= 0)
-        {
-            // Adjust symbol because ANTLR and Rolex are 1 off
-            return (symbolId + 1, symbolEndIndex - startIdx);
-        }
+        // The end of the input also ends a loop without a token.
+        if (dfaTable[dfaState].AcceptSymbolId == -1)
+            failedLoop = new FailedLoop(dfaState, stateStartIndex, input.Length);
 
-        // Otherwise, end of stream, but the only way we could got here is if there has been a half-inserted
-        // symbol, e.g. `"Text ` without the ending. This method is not called when lexer is at the end of
-        // a stream, thus it has to be an error.
-        return (Token.ErrorSymbolId, 0);
+        // If there is no valid symbol, the input has a half-inserted symbol, e.g. `"Text ` without the
+        // ending. This method is not called when lexer is at the end of a stream, thus it has to be an error.
+        return GetBestToken(symbolId, startIdx, symbolEndIndex);
+    }
+
+    private static (int SymbolId, int Length) GetBestToken(int symbolId, int startIndex, int endIndex)
+    {
+        // If nothing was found, return -2 as an error.
+        if (symbolId < 0)
+            return (Token.ErrorSymbolId, 0);
+
+        // Adjust symbol because ANTLR and Rolex are 1 off
+        return (symbolId + 1, endIndex - startIndex);
+    }
+
+    /// <summary>
+    /// A part of the formula that a scan read in one DFA state, and after which the scan found no
+    /// token. The DFA is deterministic, thus each later scan that comes into the same state in this
+    /// part also finds no token. Without this record, the lexer time is quadratic for some formulas.
+    /// For example, <c>@</c> is a token and also a character of a sheet name. Thus for each <c>@</c>
+    /// in <c>@@@@A1</c>, the scan looks for the <c>!</c> after a sheet name until the end of the text.
+    /// </summary>
+    /// <param name="State">The DFA state. The state is not an accept state.</param>
+    /// <param name="StartIndex">The index at which the DFA came into the state.</param>
+    /// <param name="EndIndex">The index at which the scan failed.</param>
+    private readonly record struct FailedLoop(int State, int StartIndex, int EndIndex)
+    {
+        /// <summary>No scan failed. The DFA has no state with a negative index.</summary>
+        public static FailedLoop None => new(-1, 0, 0);
+
+        public bool Contains(int state, int index)
+        {
+            return state == State && index >= StartIndex && index <= EndIndex;
+        }
     }
 }

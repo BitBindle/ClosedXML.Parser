@@ -36,7 +36,7 @@ public class DeepNestingTests
         { "INDEX(", "A1", ",1)" }, // Arguments of a function in a reference expression
         { "-", "1", "" }, // Unary minus
         { "+", "1", "" }, // Unary plus
-        { "@ ", "A1", "" }, // Implicit intersection. Without the spaces, the lexer time of a long text is quadratic.
+        { "@", "A1", "" }, // Implicit intersection
         { "@(", "A1", ")" }, // Implicit intersection of a reference in parentheses
         { "A1:(", "A1", ")" }, // Range operand in parentheses
         { "A1 (", "A1", ")" }, // Intersection operand in parentheses
