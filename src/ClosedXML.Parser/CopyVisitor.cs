@@ -224,6 +224,12 @@ public class CopyVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, Mod
     }
 
     /// <inheritdoc />
+    public virtual TransformedSymbol LambdaCall(ModContext ctx, SymbolRange range, TransformedSymbol function, IReadOnlyList<TransformedSymbol> arguments)
+    {
+        return BuildNode(ctx, range, function.OriginalRange.End, function.AsSpan(), AsSpan(arguments));
+    }
+
+    /// <inheritdoc />
     public virtual TransformedSymbol StructureReference(ModContext ctx, SymbolRange range,
         StructuredReferenceArea area, ReadOnlySpan<char> firstColumn, ReadOnlySpan<char> lastColumn)
     {
