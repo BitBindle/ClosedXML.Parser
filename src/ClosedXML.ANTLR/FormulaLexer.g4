@@ -137,7 +137,8 @@ CLOSE_CURLY: WHITESPACES '}' WHITESPACES;
 COMMA : WHITESPACES ',' WHITESPACES;
 
 // The C# lexer also reads line breaks at the start of the formula as a SPACE token, e.g. for `\nA1` and
-// `\nSheet1!A1`. If a `!` comes after them, they are the name of a sheet.
+// `\nSheet1!A1`. This does not apply if an operator, a brace or an INTRA_TABLE_REFERENCE includes them.
+// If a `!` comes after them, they are the name of a sheet.
 SPACE: WHITESPACES ' ' WHITESPACES;
 INTERSECT: WHITESPACES '@' WHITESPACES;
 

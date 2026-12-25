@@ -127,6 +127,8 @@ internal class RolexLexer
     /// of a different workbook starts at the bracket, and the space is the intersection operator or
     /// is at the start of the formula. No formula has a sheet name or a <c>!</c> directly after a
     /// structured reference, so the text has only one meaning.
+    /// </para>
+    /// <para>
     /// A sheet name can start with a line break. Thus the text <c> [1]\n:Sheet1!A1</c> has two meanings:
     /// a range that starts with a column, and a range of sheets. It is a range that starts with a
     /// column, so a token before a colon does not change.
@@ -137,9 +139,10 @@ internal class RolexLexer
     /// also has only one meaning.
     /// </para>
     /// <para>
-    /// No token has only line breaks. After a different token, they are a part of that token. At the
-    /// start of the formula, the lexer reads them as a SPACE token. Thus <c>\nSheet1!A1</c> refers to
-    /// the sheet <c>Sheet1</c>, as <c>1+\nSheet1!A1</c>. The text <c>\n!A1</c> is the only exception. It
+    /// No token of the tables has only line breaks. An operator, a brace and a structured reference
+    /// include the line breaks around them. If the line breaks at the start of the formula are not in
+    /// such a token, the lexer reads them as a SPACE token. Thus <c>\nSheet1!A1</c> refers to the sheet
+    /// <c>Sheet1</c>, as <c>1+\nSheet1!A1</c>. The sheet prefix of <c>\n!A1</c> is an exception. It
     /// refers to a sheet with a name of line breaks.
     /// </para>
     /// </remarks>
