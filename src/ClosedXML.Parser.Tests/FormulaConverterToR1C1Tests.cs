@@ -150,6 +150,18 @@ public class FormulaConverterToR1C1Tests
     }
 
     [Theory]
+    [Trait("Issue", "61")]
+    [InlineData("\nA1", "\nRC")]
+    [InlineData("\r\n'Sheet 1'!$B$2", "\r\n'Sheet 1'!R2C2")]
+    [InlineData("\nSheet1!A1+1", "\nSheet1!RC+1")]
+    [InlineData("\n'\nab'!A1", "\n'\nab'!RC")]
+    public void Line_break_at_start_stays(string a1, string r1c1)
+    {
+        Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, 1, 1));
+        Assert.Equal(a1, FormulaConverter.ToA1(r1c1, 1, 1));
+    }
+
+    [Theory]
     [Trait("Issue", "58")]
     [InlineData(" #N/A", " #N/A")]
     [InlineData(" \n #REF!+ #N/A", " \n #REF!+ #N/A")]

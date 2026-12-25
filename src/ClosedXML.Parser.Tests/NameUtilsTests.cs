@@ -112,6 +112,18 @@ public class NameUtilsTests
     }
 
     [Theory]
+    [Trait("Issue", "61")]
+    [InlineData("\nab", true)]
+    [InlineData("\rab", true)]
+    [InlineData("\n", true)]
+    [InlineData("a\nb", false)]
+    public void Name_that_starts_with_line_break_should_be_quoted(string sheetName, bool shouldBeQuoted)
+    {
+        // Without the quotes, the line break is a part of the token before the name.
+        Assert.Equal(shouldBeQuoted, NameUtils.ShouldQuote(sheetName));
+    }
+
+    [Theory]
     [Trait("Issue", "6")]
     [InlineData("A0")] // Row 0 does not exist.
     [InlineData("XFE1")] // The last column is XFD.

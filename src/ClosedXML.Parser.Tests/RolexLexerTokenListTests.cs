@@ -46,7 +46,7 @@ public class RolexLexerTokenListTests
     [InlineData(" [1] ", Token.INTRA_TABLE_REFERENCE)]
     [InlineData(" [1a]", Token.INTRA_TABLE_REFERENCE)]
     [InlineData(" [1]Sheet1", Token.INTRA_TABLE_REFERENCE, Token.NAME)]
-    [InlineData("\n[1]Sheet1!A1", Token.INTRA_TABLE_REFERENCE, Token.SINGLE_SHEET_PREFIX, Token.A1_CELL)]
+    [InlineData("\n[1]Sheet1!A1", Token.SPACE, Token.SINGLE_SHEET_PREFIX, Token.A1_CELL)]
     public void Space_before_prefix_of_different_workbook_is_separate_token(string formula, params int[] expectedSymbols)
     {
         Assert.Equal(expectedSymbols.Append(Token.EofSymbolId), RolexLexer.GetTokensA1(formula).Select(x => x.SymbolId));
@@ -68,6 +68,21 @@ public class RolexLexerTokenListTests
     [InlineData("name #N", Token.NAME, Token.SPILL, Token.NAME)]
     [InlineData("name\n#REF!", Token.NAME, Token.SPILL, Token.SINGLE_SHEET_PREFIX)]
     public void Space_before_error_is_separate_token(string formula, params int[] expectedSymbols)
+    {
+        Assert.Equal(expectedSymbols.Append(Token.EofSymbolId), RolexLexer.GetTokensA1(formula).Select(x => x.SymbolId));
+        Assert.Equal(expectedSymbols.Append(Token.EofSymbolId), RolexLexer.GetTokensR1C1(formula).Select(x => x.SymbolId));
+    }
+
+    [Theory]
+    [Trait("Issue", "61")]
+    [InlineData("\nSheet1!name", Token.SPACE, Token.SINGLE_SHEET_PREFIX, Token.NAME)]
+    [InlineData("\r\nname", Token.SPACE, Token.NAME)]
+    [InlineData("\n#N/A", Token.SPACE, Token.NONREF_ERRORS)]
+    [InlineData("\n!name", Token.SINGLE_SHEET_PREFIX, Token.NAME)]
+    [InlineData("\n(name", Token.OPEN_BRACE, Token.NAME)]
+    [InlineData("\n[a]", Token.INTRA_TABLE_REFERENCE)]
+    [InlineData("1+\nSheet1!name", Token.NUMERICAL_CONSTANT, Token.PLUS, Token.SINGLE_SHEET_PREFIX, Token.NAME)]
+    public void Line_breaks_at_start_are_separate_token_if_no_other_token_includes_them(string formula, params int[] expectedSymbols)
     {
         Assert.Equal(expectedSymbols.Append(Token.EofSymbolId), RolexLexer.GetTokensA1(formula).Select(x => x.SymbolId));
         Assert.Equal(expectedSymbols.Append(Token.EofSymbolId), RolexLexer.GetTokensR1C1(formula).Select(x => x.SymbolId));

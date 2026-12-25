@@ -36,7 +36,7 @@ public class AntlrCompatibilityTests
             if (text.Length < maxLength)
                 texts.AddRange(characters.Select(c => text + c));
 
-            Assert.Equal(AssertFormula.GetAntlrTokens(text), RolexLexer.GetTokensA1(text));
+            Assert.Equal(SeparateSpaceBeforeOperand(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
         }
     }
 
@@ -79,10 +79,16 @@ public class AntlrCompatibilityTests
     /// <summary>
     /// The grammar of the lexer has the whitespaces before the bracket in the INTRA_TABLE_REFERENCE token and the
     /// whitespaces before the <c>#</c> in the SPILL token. The Rolex lexer reads them as a separate token, if a prefix
-    /// of a different workbook or an error value starts after them.
+    /// of a different workbook or an error value starts after them. It also reads the line breaks at the start of a
+    /// formula as a separate token.
     /// </summary>
     private static IReadOnlyList<Token> SeparateSpaceBeforeOperand(string formula, IReadOnlyList<Token> tokens)
     {
+        var lineBreaks = formula[..^formula.TrimStart('\r', '\n', ' ').Length];
+        var isStartWithoutToken = tokens[0].SymbolId is Token.SINGLE_SHEET_PREFIX or Token.ErrorSymbolId;
+        if (isStartWithoutToken && lineBreaks.Length > 0 && lineBreaks.Length < formula.Length && formula[lineBreaks.Length] != '!')
+            tokens = Separate(0, 0, lineBreaks.Length, AssertFormula.GetAntlrTokens(formula[lineBreaks.Length..]));
+
         for (var i = 0; i < tokens.Count; ++i)
         {
             var token = tokens[i];
@@ -93,7 +99,8 @@ public class AntlrCompatibilityTests
             var isSpill = token.SymbolId == Token.SPILL;
             var whitespaces = text[..text.IndexOf(isSpill ? '#' : '[')];
             var isBeforeColon = formula[(token.StartIndex + token.Length)..].StartsWith(':');
-            if (!whitespaces.Contains(' ') || (!isSpill && isBeforeColon))
+            var isSpace = whitespaces.Contains(' ') || (i == 0 && whitespaces.Length > 0);
+            if (!isSpace || (!isSpill && isBeforeColon))
                 continue;
 
             var operandIndex = token.StartIndex + whitespaces.Length;
@@ -104,13 +111,18 @@ public class AntlrCompatibilityTests
             if (!isSeparate)
                 continue;
 
-            var separateTokens = tokens.Take(i).ToList();
-            separateTokens.Add(new Token(Token.SPACE, token.StartIndex, whitespaces.Length));
-            separateTokens.AddRange(operandTokens.Select(x => new Token(x.SymbolId, x.StartIndex + operandIndex, x.Length)));
-            tokens = separateTokens;
+            tokens = Separate(i, token.StartIndex, whitespaces.Length, operandTokens);
         }
 
         return tokens;
+
+        IReadOnlyList<Token> Separate(int tokenCount, int startIndex, int spaceLength, IReadOnlyList<Token> operandTokens)
+        {
+            var separateTokens = tokens.Take(tokenCount).ToList();
+            separateTokens.Add(new Token(Token.SPACE, startIndex, spaceLength));
+            separateTokens.AddRange(operandTokens.Select(x => new Token(x.SymbolId, x.StartIndex + startIndex + spaceLength, x.Length)));
+            return separateTokens;
+        }
     }
 }
 

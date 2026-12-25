@@ -135,13 +135,16 @@ CLOSE_BRACE: WHITESPACES ')' WHITESPACES;
 OPEN_CURLY: WHITESPACES '{' WHITESPACES;
 CLOSE_CURLY: WHITESPACES '}' WHITESPACES;
 COMMA : WHITESPACES ',' WHITESPACES;
+
+// The C# lexer also reads line breaks at the start of the formula as a SPACE token, e.g. for `\nA1` and
+// `\nSheet1!A1`. If a `!` comes after them, they are the name of a sheet.
 SPACE: WHITESPACES ' ' WHITESPACES;
 INTERSECT: WHITESPACES '@' WHITESPACES;
 
 /*
  * The token includes the whitespaces before the `#`, so it is the longest token at the start of ` #N/A` and
  * ` #REF!`. The C# lexer reads the whitespaces as a SPACE token, if:
- * - One of the whitespaces is a space.
+ * - One of the whitespaces is a space, or the token is at the start of the formula.
  * - The text at the `#` is a REF_CONSTANT or a NONREF_ERRORS.
  */
 SPILL: WHITESPACES '#' WHITESPACES;
@@ -526,7 +529,7 @@ fragment QUESTIONMARK
 /*
  * The token includes the whitespaces before the bracket, so it is the longest token at the start of
  * ` [1]Sheet1!A1` and ` [1]!name`. The C# lexer reads the whitespaces as a SPACE token, if:
- * - One of the whitespaces is a space.
+ * - One of the whitespaces is a space, or the token is at the start of the formula.
  * - No colon comes after the token. ` [1]\n:Sheet1!A1` keeps its token.
  * - The text at the bracket is a BOOK_PREFIX, a SINGLE_SHEET_PREFIX or a SHEET_RANGE_PREFIX.
  */

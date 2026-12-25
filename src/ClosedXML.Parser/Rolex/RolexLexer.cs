@@ -117,7 +117,8 @@ internal class RolexLexer
 
     /// <summary>
     /// Get the token that starts at <paramref name="startIdx"/>. It is the longest token, except for
-    /// some whitespaces before an operand. They are a separate SPACE token, if one of them is a space.
+    /// some whitespaces before an operand. They are a separate SPACE token, if one of them is a space
+    /// or if they are at the start of the formula.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -135,22 +136,45 @@ internal class RolexLexer
     /// <c> #N/A</c> is <c> #</c>. No formula has a name directly after a spill operator, so this text
     /// also has only one meaning.
     /// </para>
+    /// <para>
+    /// No token has only line breaks. After a different token, they are a part of that token. At the
+    /// start of the formula, the lexer reads them as a SPACE token. Thus <c>\nSheet1!A1</c> refers to
+    /// the sheet <c>Sheet1</c>, as <c>1+\nSheet1!A1</c>. The text <c>\n!A1</c> is the only exception. It
+    /// refers to a sheet with a name of line breaks.
+    /// </para>
     /// </remarks>
     private static (int SymbolId, int Length) GetToken(ReadOnlySpan<char> input, int startIdx, DfaEntry[] dfaTable, ref FailedLoop failedLoop)
     {
+        // Most tokens do not start with a whitespace.
+        return input[startIdx] is ' ' or '\r' or '\n'
+            ? GetTokenAtWhitespace(input, startIdx, dfaTable, ref failedLoop)
+            : GetLongestToken(input, startIdx, dfaTable, ref failedLoop);
+    }
+
+    /// <summary>
+    /// Get the token that starts at the whitespace at <paramref name="startIdx"/>. The rules are in the
+    /// remarks of <see cref="GetToken"/>.
+    /// </summary>
+    private static (int SymbolId, int Length) GetTokenAtWhitespace(ReadOnlySpan<char> input, int startIdx, DfaEntry[] dfaTable, ref FailedLoop failedLoop)
+    {
         var token = GetLongestToken(input, startIdx, dfaTable, ref failedLoop);
-        if (token.SymbolId is not (Token.INTRA_TABLE_REFERENCE or Token.SPILL))
+        var isStart = startIdx == 0;
+        var isStartWithoutToken = isStart && token.SymbolId is Token.SINGLE_SHEET_PREFIX or Token.ErrorSymbolId;
+        if (token.SymbolId is not (Token.INTRA_TABLE_REFERENCE or Token.SPILL) && !isStartWithoutToken)
             return token;
 
-        var text = input.Slice(startIdx, token.Length);
+        var text = input[startIdx..];
         var spaceLength = text.IndexOfAnyExcept(" \r\n");
-        if (!text[..spaceLength].Contains(' '))
+        if (spaceLength < 0 || (!isStart && !text[..spaceLength].Contains(' ')))
             return token;
+
+        if (isStartWithoutToken)
+            return text[spaceLength] == '!' ? token : (Token.SPACE, spaceLength);
 
         if (token.SymbolId == Token.INTRA_TABLE_REFERENCE)
         {
             // The index of a workbook has only digits. The token has at least one char after the bracket.
-            if (!char.IsAsciiDigit(text[spaceLength + 1]) || input[(startIdx + token.Length)..].StartsWith(':'))
+            if (!char.IsAsciiDigit(text[spaceLength + 1]) || text[token.Length..].StartsWith(':'))
                 return token;
         }
 

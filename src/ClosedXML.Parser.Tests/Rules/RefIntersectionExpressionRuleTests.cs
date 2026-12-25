@@ -119,7 +119,6 @@ public class RefIntersectionExpressionRuleTests
     [InlineData("T[1]!name")]
     [InlineData("T[1]Sheet1!A1")]
     [InlineData("A1\n[1]Sheet1!A1")] // Only a space is the operator.
-    [InlineData("\n[1]Sheet1!A1")]
     [InlineData("A1 [1 ]Sheet1!A1")]
     [InlineData("A1 [x]Sheet1!A1")]
     [InlineData("A1 [1]!A1")]
