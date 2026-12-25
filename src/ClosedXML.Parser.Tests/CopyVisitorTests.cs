@@ -14,9 +14,32 @@ public class CopyVisitorTests
     [InlineData("A1:B2 C1")]
     [InlineData("IF(A1,SUM( B1 ),)")]
     [InlineData("RAND( )")]
+    [InlineData("A1  [1]Sheet1!A1")]
+    [InlineData("A1 [1]!name")]
+    [InlineData("A1 : @ B2")]
+    [InlineData("A1  @B2 C3,D4")]
+    [InlineData(" @ SUM( A1 )%")]
+    [InlineData("@{1,2}")]
     public void Formula_without_changes_keeps_original_text(string formula)
     {
         AssertChangesA1(formula, new RefModVisitor(), formula);
+        AssertChangesA1(formula, new CopyVisitor(), formula);
+    }
+
+    [Theory]
+    [Trait("Issue", "54")]
+    [Trait("Issue", "55")]
+    [InlineData("A1  @B2 C3", "@B2 C3")]
+    [InlineData("A1: @B2", "@B2")]
+    [InlineData("A1 @ @B2", "@ @B2")]
+    [InlineData("A1  [1]Sheet1!A1", "[1]Sheet1!A1")]
+    [InlineData(" [1]Sheet1!A1 A1", "[1]Sheet1!A1")]
+    public void Space_before_operand_is_not_part_of_its_range(string formula, string expectedOperand)
+    {
+        // The space is the text of the intersection operator, not of the operand.
+        var visitor = new OperandVisitor();
+        Assert.Equal(formula, FormulaConverter.ModifyA1(formula, "Sheet", 1, 1, visitor));
+        Assert.Equal(expectedOperand, visitor.LastOperand);
     }
 
     [Theory]
@@ -324,6 +347,23 @@ public class CopyVisitorTests
         protected override ReadOnlySpan<char> ModifyTable(ModContext ctx, ReadOnlySpan<char> table)
         {
             return table is "T" ? "NewT" : table;
+        }
+    }
+
+    private class OperandVisitor : CopyVisitor
+    {
+        public string? LastOperand { get; private set; }
+
+        public override TransformedSymbol Unary(ModContext ctx, SymbolRange range, UnaryOperation operation, TransformedSymbol node)
+        {
+            LastOperand = ctx.Formula.Substring(range.Start, range.Length);
+            return base.Unary(ctx, range, operation, node);
+        }
+
+        public override TransformedSymbol ExternalSheetReference(ModContext ctx, SymbolRange range, int workbookIndex, ReadOnlySpan<char> sheet, ReferenceArea reference)
+        {
+            LastOperand = ctx.Formula.Substring(range.Start, range.Length);
+            return base.ExternalSheetReference(ctx, range, workbookIndex, sheet, reference);
         }
     }
 

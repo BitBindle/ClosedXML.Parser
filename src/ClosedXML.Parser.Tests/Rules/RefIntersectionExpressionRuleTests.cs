@@ -40,6 +40,69 @@ public class RefIntersectionExpressionRuleTests
         AssertFormula.CheckParsingErrorContains(formulaWithSpace.Replace(' ', '\n'), "wasn't parsed correctly");
     }
 
+    [Fact]
+    [Trait("Issue", "54")]
+    public void Space_before_reference_to_different_workbook_is_not_part_of_structured_reference()
+    {
+        var a1 = new ReferenceArea(1, 1, A1);
+        var cell = new ReferenceNode(a1);
+        var externalCell = new ExternalSheetReferenceNode(1, "Sheet1", a1);
+
+        AssertFormula.SingleNodeParsed(" [1]Sheet1!A1", externalCell);
+        AssertFormula.SingleNodeParsed(" [1]!name", new ExternalNameNode(1, "name"));
+        AssertFormula.SingleNodeParsed(" [1]!F()", new ExternalFunctionNode(1, null, "F"));
+        AssertIntersection("A1 [1]Sheet1!A1", cell, externalCell);
+        AssertIntersection("A1  \n [1]Sheet1!A1", cell, externalCell);
+        AssertIntersection("name [1]Sheet1!A1", new NameNode("name"), externalCell);
+        AssertIntersection("A1 [12]3!A1", cell, new ExternalSheetReferenceNode(12, "3", a1));
+        AssertIntersection("A1 [1]S1:S2!A1", cell, new ExternalReference3DNode(1, "S1", "S2", a1));
+        AssertIntersection("A1 [1]Sheet1!name", cell, new ExternalSheetNameNode(1, "Sheet1", "name"));
+        AssertIntersection("A1 [1]!name", cell, new ExternalNameNode(1, "name"));
+        AssertIntersection("A1 [1]!T[a]", cell, new ExternalStructureReferenceNode(1, "T", StructuredReferenceArea.None, "a", "a"));
+        AssertIntersection("[1]!name [1]Sheet1!A1", new ExternalNameNode(1, "name"), externalCell);
+        AssertIntersection("T[a] [1]Sheet1!A1", new StructureReferenceNode("T", StructuredReferenceArea.None, "a", "a"), externalCell);
+        AssertIntersection("T [1]!name", new NameNode("T"), new ExternalNameNode(1, "name"));
+
+        static void AssertIntersection(string formula, AstNode left, AstNode right)
+        {
+            AssertFormula.SingleNodeParsed(formula, new BinaryNode(BinaryOperation.Intersection, left, right));
+        }
+    }
+
+    [Fact]
+    [Trait("Issue", "54")]
+    public void Digits_in_brackets_after_space_are_column_without_sheet_name_directly_after_them()
+    {
+        var a1 = new ReferenceNode(new ReferenceArea(1, 1, A1));
+        var column = new StructureReferenceNode("T", StructuredReferenceArea.None, "1", "1");
+        var localColumn = new StructureReferenceNode(null, StructuredReferenceArea.None, "1", "1");
+
+        AssertFormula.SingleNodeParsed(" [1]", localColumn);
+        AssertFormula.SingleNodeParsed("T [1]", column);
+        AssertFormula.SingleNodeParsed("T [ [1] ]", column);
+        AssertFormula.SingleNodeParsed("T [1] A1", new BinaryNode(BinaryOperation.Intersection, column, a1));
+        AssertFormula.SingleNodeParsed("T [1]:A1", new BinaryNode(BinaryOperation.Range, column, a1));
+        AssertFormula.SingleNodeParsed("A1 [1]", new BinaryNode(BinaryOperation.Intersection, a1, localColumn));
+
+        // The line break and the colon can also be the start of `[1]\n:Sheet1!`.
+        AssertFormula.SingleNodeParsed(" [1]\n:Sheet1!A1", new BinaryNode(BinaryOperation.Range, localColumn, new SheetReferenceNode("Sheet1", new ReferenceArea(1, 1, A1))));
+    }
+
+    [Theory]
+    [Trait("Issue", "54")]
+    [InlineData("T[1]!name")]
+    [InlineData("T[1]Sheet1!A1")]
+    [InlineData("A1\n[1]Sheet1!A1")] // Only a space is the operator.
+    [InlineData("\n[1]Sheet1!A1")]
+    [InlineData("A1 [1 ]Sheet1!A1")]
+    [InlineData("A1 [x]Sheet1!A1")]
+    [InlineData("A1 [1]!A1")]
+    [InlineData("1 [1]Sheet1!A1")]
+    public void Text_in_brackets_before_sheet_name_is_error(string formula)
+    {
+        Assert.Throws<ParsingException>(() => FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaA1(formula, new Ctx(), new F()));
+    }
+
     public static IEnumerable<object[]> SpaceInOtherTokenTestCases
     {
         get

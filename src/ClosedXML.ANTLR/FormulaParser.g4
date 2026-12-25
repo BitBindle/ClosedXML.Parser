@@ -60,6 +60,15 @@ atom_expression
         | OPEN_BRACE expression CLOSE_BRACE lambda_arguments*
         | function_call
         | ref_expression
+        | implicit_value_expression
+        ;
+
+/*
+ * The implicit intersection operator with a value, e.g. `@SUM(A1)` or `@{1,2}`. The operator with a reference
+ * is a `ref_implicit_expression`.
+ */
+implicit_value_expression
+        : INTERSECT+ (constant | OPEN_BRACE expression CLOSE_BRACE lambda_arguments* | function_call)
         ;
 
 /* ------------------------- Reference expression -------------------------- */
@@ -73,13 +82,19 @@ ref_implicit_expression
         | ref_intersection_expression
         ;
 
-// The C# parser also finds the space of the operator in a brace, spill, prefix or table token.
+/*
+ * The C# parser also finds the space of the operator in a brace, spill, prefix or table token.
+ *
+ * INTERSECT has a lower priority than a range and an intersection. Thus an operand that starts with it is the
+ * last operand, e.g. `A1 @B2:C3` is `A1 (@(B2:C3))` and `A1:@B2 C3` is `A1:(@(B2 C3))`.
+ * The INTERSECT token includes the space before it. The C# parser gives an error for `A1@B2` without the space.
+ */
 ref_intersection_expression
-        : ref_range_expression (SPACE ref_range_expression)*
+        : ref_range_expression (SPACE ref_range_expression)* (INTERSECT ref_implicit_expression)?
         ;
 
 ref_range_expression
-        : ref_spill_expression (COLON ref_spill_expression)*
+        : ref_spill_expression (COLON ref_spill_expression)* (COLON INTERSECT ref_implicit_expression)?
         ;
 
 ref_spill_expression
@@ -203,6 +218,7 @@ arg_atom_expression
         | OPEN_BRACE expression CLOSE_BRACE lambda_arguments*
         | function_call
         | ref_implicit_expression
+        | implicit_value_expression
         ;
 
 /*

@@ -74,7 +74,13 @@ public static class FormulaConverter
         // formula to the parser. Add them back, if necessary.
         var trimmedLength = originalFormula.AsSpan().TrimEnd().Length;
         var trimmedEnd = originalFormula.AsSpan(trimmedLength);
-        return transformedFormula.ToString(trimmedEnd);
+
+        // The whitespaces at the start of the formula are not a part of most nodes.
+        var trimmedStart = originalFormula.AsSpan(0, Math.Min(transformedFormula.OriginalRange.Start, trimmedLength));
+        if (trimmedStart.IsEmpty || !trimmedStart.IsWhiteSpace())
+            return transformedFormula.ToString(trimmedEnd);
+
+        return string.Concat(trimmedStart, transformedFormula.AsSpan(), trimmedEnd);
     }
 
     private class TextVisitorR1C1 : RefModVisitor

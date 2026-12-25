@@ -516,6 +516,14 @@ fragment QUESTIONMARK
 
 /* ---------------------------- Table reference ---------------------------- */
 
+/*
+ * The token includes the whitespaces before the bracket, so it is the longest token at the start of
+ * ` [1]Sheet1!A1` and ` [1]!name`. The C# lexer reads the whitespaces as a SPACE token, if:
+ * - One of the whitespaces is a space.
+ * - The token ends with the bracket. ` [1]\n:Sheet1!A1` keeps its token.
+ * - The text at the bracket is a BOOK_PREFIX, a SINGLE_SHEET_PREFIX or a SHEET_RANGE_PREFIX.
+ */
+
 INTRA_TABLE_REFERENCE
         : SPACED_LBRACKET INNER_REFERENCE SPACED_RBRACKET
         | KEYWORD

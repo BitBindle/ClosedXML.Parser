@@ -58,12 +58,14 @@ public class DataSetTests
             try
             {
                 _ = FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaA1(formula, new Ctx(), new F());
-                Assert.False(badFormulas.Contains(formula), formula);
             }
             catch (Exception e)
             {
                 Assert.True(badFormulas.Contains(formula), $"Parsing formula '{formula}' failed: {e.Message}");
+                continue;
             }
+
+            Assert.False(badFormulas.Contains(formula), $"The parser reads the formula '{formula}', so it is not a bad formula.");
         }
 
         sw.Stop();
