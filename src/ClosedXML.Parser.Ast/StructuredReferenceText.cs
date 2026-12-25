@@ -47,9 +47,8 @@ internal static class StructuredReferenceText
 
     /// <summary>
     /// Without inner brackets, a colon makes a range of columns, and the outer spaces are not a part of the name.
-    /// A name that has only whitespaces is not valid without them.
     /// </summary>
-    private static bool NeedsInnerBrackets(string column) => column.StartsWith(' ') || column.EndsWith(' ') || column.Contains(':') || column.Trim('\r', '\n', ' ').Length == 0;
+    private static bool NeedsInnerBrackets(string column) => column.StartsWith(' ') || column.EndsWith(' ') || column.Contains(':');
 
     /// <summary>
     /// Put a tick before each <c>'</c>, <c>[</c>, <c>]</c> and <c>#</c> of a column name.

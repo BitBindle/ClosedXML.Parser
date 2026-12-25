@@ -458,8 +458,12 @@ internal static class TokenParser
             return true;
         }
 
-        // Pattern is SPACED_LBRACKET INNER_REFERENCE SPACED_RBRACKET or '[' SIMPLE_COLUMN_NAME ']'
-        rest = SkipToColumn(rest);
+        // Pattern is SPACED_LBRACKET INNER_REFERENCE SPACED_RBRACKET or '[' SIMPLE_COLUMN_NAME ']'.
+        // A simple column name can start with a line break, for example '[\nFirst]'.
+        var inner = SkipWhiteSpaces(rest);
+        if (rest[0] == ' ' || (!inner.IsEmpty && inner[0] == '['))
+            rest = inner;
+
         while (rest.Length > 1 && rest[0] == '[' && rest[1] == '#')
         {
             if (!TryReadKeyword(ref rest, ref area))
@@ -475,7 +479,7 @@ internal static class TokenParser
             if (rest[0] != ',')
                 return false;
 
-            rest = SkipToColumn(rest[1..]);
+            rest = SkipWhiteSpaces(rest[1..]);
         }
 
         // After the keyword list, we get either a COLUMN or a COLUMN:COLUMN
@@ -501,16 +505,6 @@ internal static class TokenParser
             return TryReadBracketColumn(ref bracketColumn, out lastColumn) && SkipWhiteSpaces(bracketColumn).IsEmpty;
 
         return TryReadSimpleColumn(rest, out lastColumn);
-    }
-
-    /// <summary>
-    /// Skip whitespaces before a bracket. A simple column name can start with a line break, thus
-    /// skip only spaces before it.
-    /// </summary>
-    private static ReadOnlySpan<char> SkipToColumn(ReadOnlySpan<char> input)
-    {
-        var rest = SkipWhiteSpaces(input);
-        return rest.IsEmpty || rest[0] == '[' ? rest : input.TrimStart(' ');
     }
 
     private static ReadOnlySpan<char> SkipWhiteSpaces(ReadOnlySpan<char> input)

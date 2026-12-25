@@ -28,6 +28,19 @@ public class RefImplicitExpressionRuleTests
         Assert.Throws<ParsingException>(() => FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaA1(formula, new Ctx(), new F()));
     }
 
+    [Theory]
+    [Trait("Issue", "53")]
+    [InlineData("A1:@B2")]
+    [InlineData("A1:@Sheet1!B2")]
+    [InlineData("name:@Sheet1!B2")]
+    [InlineData("A1 @B2")]
+    [InlineData("A1 @Sheet1!B2")]
+    public void Implicit_intersection_operator_before_second_operand_of_range_or_intersection_is_error(string formula)
+    {
+        // The grammar permits the operator only before a complete range or intersection.
+        AssertFormula.CheckParsingErrorContains(formula, "");
+    }
+
     [Fact]
     [Trait("Issue", "2")]
     public void Implicit_intersection_operator_before_reference_in_braces_is_parsed()

@@ -327,12 +327,12 @@ public static class NameUtils
     /// <summary>
     /// Does the column name of a structured reference need its own brackets, for example
     /// <c>Table[[A:B]]</c>? Without them, a colon makes a range of columns, and the outer spaces are
-    /// not a part of the name. A name that has only whitespaces is not valid without them.
+    /// not a part of the name.
     /// </summary>
     /// <param name="column">The column name, unescaped and not empty.</param>
     internal static bool NeedsInnerBrackets(ReadOnlySpan<char> column)
     {
-        return column[0] == ' ' || column[^1] == ' ' || column.Contains(':') || column.TrimStart("\r\n ").IsEmpty;
+        return column[0] == ' ' || column[^1] == ' ' || column.Contains(':');
     }
 
     internal static StringBuilder EscapeName(StringBuilder sb, ReadOnlySpan<char> sheet)

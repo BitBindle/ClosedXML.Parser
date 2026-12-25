@@ -43,7 +43,7 @@ public class StructureReferenceRuleTests
     [InlineData("SomeTable[[x:y]]")]
     [InlineData("SomeTable[[ x]]")]
     [InlineData("[[x ]]")]
-    [InlineData("[[\n]]")]
+    [InlineData("[\n]")]
     [InlineData("SomeTable[[#Data],[x:y]:[ z]]")]
     public void Display_string_of_structure_reference_is_the_formula(string formula)
     {
@@ -94,6 +94,16 @@ public class StructureReferenceRuleTests
     [InlineData("T[ [x] ]", "x", "x")]
     // A line break is a character of a simple column name.
     [InlineData("T[\nx\n]", "\nx\n", "\nx\n")]
+    [InlineData("T[\n]", "\n", "\n")]
+    [InlineData("T[\r\n:B]", "\r\n", "B")]
+    [InlineData("T[[\nx]]", "\nx", "\nx")]
+    [InlineData("T[[#This Row],\n[\nSales]]", "\nSales", "\nSales", StructuredReferenceArea.ThisRow)]
+    // The whitespaces after a comma, and after an outer bracket with a space, are not a part of the name.
+    [InlineData("T[[#This Row],\nSales]", "Sales", "Sales", StructuredReferenceArea.ThisRow)]
+    [InlineData("T[[#Headers],\n[#Data] ,\r\n Sales]", "Sales", "Sales", StructuredReferenceArea.Headers | StructuredReferenceArea.Data)]
+    [InlineData("T[ \nx]", "x", "x")]
+    [InlineData("T[ \r\n x:y]", "x", "y")]
+    [InlineData("T[\n[x]]", "x", "x")]
     // Whitespaces can be before the bracket.
     [InlineData("T [[A]]", "A", "A")]
     public void Columns_are_read_as_in_the_grammar(string formula, string firstColumn, string lastColumn, StructuredReferenceArea area = StructuredReferenceArea.None)
@@ -107,6 +117,8 @@ public class StructureReferenceRuleTests
     [InlineData("[ ]")]
     [InlineData("[4]!T[  ]")]
     [InlineData("T[[ ]]")]
+    [InlineData("T[ \n]")]
+    [InlineData("T[[#Data],\n]")]
     [InlineData("T[[A]: B]")]
     [InlineData("T[[A]:]")]
     [InlineData("T[[A]: ]")]
