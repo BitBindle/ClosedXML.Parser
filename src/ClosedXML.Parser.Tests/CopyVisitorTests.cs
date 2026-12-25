@@ -132,6 +132,20 @@ public class CopyVisitorTests
     }
 
     [Theory]
+    [Trait("Issue", "61")]
+    [InlineData("@'\nab'!C3", "@'\nab'!C3")]
+    [InlineData("'\nab'!C3", "'\nab'!C3")]
+    [InlineData("\n!C3", "'\n'!C3")]
+    [InlineData("[1]\nab!C3", "'[1]\nab'!C3")]
+    [InlineData("1+'\nab'!name", "1+'\nab'!name")]
+    [InlineData("@'\nab'!F(1)", "@'\nab'!F(1)")]
+    public void Sheet_name_that_starts_with_line_break_has_quotes(string formula, string expected)
+    {
+        AssertChangesA1(formula, new CopyVisitor(), expected);
+        AssertChangesA1(formula, new RefModVisitor(), expected);
+    }
+
+    [Theory]
     [Trait("Issue", "53")]
     [InlineData("T[A] T[B]", "T[A] T[B]")]
     [InlineData("SUM(T[a] T[#Data])", "SUM(T[a] T[#Data])")]

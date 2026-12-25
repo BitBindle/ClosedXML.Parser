@@ -91,6 +91,10 @@ public static class NameUtils
         if (char.IsHighSurrogate(name[0]))
             return true;
 
+        // Without the quotes, the lexer adds a line break to the token before the name, e.g. to the `@`.
+        if (name[0] is '\n' or '\r')
+            return true;
+
         // The codepoint requires quotes as a first char.
         if (QuoteFirst[name[0]])
             return true;

@@ -150,6 +150,29 @@ public class FormulaConverterToR1C1Tests
     }
 
     [Theory]
+    [Trait("Issue", "61")]
+    [InlineData("\nA1", "\nRC")]
+    [InlineData("\r\n'Sheet 1'!$B$2", "\r\n'Sheet 1'!R2C2")]
+    [InlineData("\nSheet1!A1+1", "\nSheet1!RC+1")]
+    [InlineData("\n'\nab'!A1", "\n'\nab'!RC")]
+    public void Line_break_at_start_stays(string a1, string r1c1)
+    {
+        Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, 1, 1));
+        Assert.Equal(a1, FormulaConverter.ToA1(r1c1, 1, 1));
+    }
+
+    [Theory]
+    [Trait("Issue", "58")]
+    [InlineData(" #N/A", " #N/A")]
+    [InlineData(" \n #REF!+ #N/A", " \n #REF!+ #N/A")]
+    [InlineData("SUM( #N/A , A1  #REF! )", "SUM( #N/A , RC  #REF! )")]
+    public void Error_after_space_keeps_space(string a1, string r1c1)
+    {
+        Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, 1, 1));
+        Assert.Equal(a1, FormulaConverter.ToA1(r1c1, 1, 1));
+    }
+
+    [Theory]
     [InlineData("$A$5(TRUE,7)", 10, 15, "R5C1(TRUE,7)")]
     [InlineData("$A$5(TRUE ,  7)", 10, 15, "R5C1(TRUE ,  7)")]
     public void CellFunction(string a1, int row, int col, string r1c1)
@@ -183,8 +206,8 @@ public class FormulaConverterToR1C1Tests
     [InlineData("[#Totals]", 10, 15, "[#Totals]")]
     [InlineData("[#All]", 10, 15, "[#All]")]
     [InlineData("[#This Row]", 10, 15, "[#This Row]")]
-    [InlineData("[[#Headers],[#Data]]", 10, 15, "[[#Headers],[#Data]]", Skip = "Parser fail")]
-    [InlineData("[[#Data],[#Totals]]", 10, 15, "[[#Data],[#Totals]]", Skip = "Parser fail")]
+    [InlineData("[[#Headers],[#Data]]", 10, 15, "[[#Headers],[#Data]]")]
+    [InlineData("[[#Data],[#Totals]]", 10, 15, "[[#Data],[#Totals]]")]
     [InlineData("[Column]", 10, 15, "[Column]")]
     [InlineData("[Space column]", 10, 15, "[Space column]")]
     [InlineData("[[#Data],[Column]]", 10, 15, "[[#Data],[Column]]")]
@@ -206,7 +229,7 @@ public class FormulaConverterToR1C1Tests
     }
 
     [Theory]
-    [InlineData("[1]Table1[Column]", 10, 15, "[1]Table1[Column]", Skip = "Parser fail")]
+    [InlineData("[1]!Table1[Column]", 10, 15, "[1]!Table1[Column]")]
     public void ExternalStructureReference(string a1, int row, int col, string r1c1)
     {
         Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, row, col));

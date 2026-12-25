@@ -355,7 +355,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                 {
                     kind = ExpressionKind.FunctionCall;
                     var start = _tokenSource.StartIndex;
-                    var cellReference = TokenParser.ExtractCellFunction(GetCurrentToken());
+                    var cellReference = TokenParser.ExtractCellFunction(GetCurrentToken(), _a1Mode);
                     Consume();
                     var args = ArgumentList();
                     var range = new SymbolRange(start, _tokenSource.StartIndex);
@@ -505,18 +505,16 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     /// Is the parser at the intersection operator (a space) after a reference operand?
     /// </summary>
     /// <remarks>
-    /// The lexer gives a SPACE token only for a space that no other token takes. The tokens
+    /// The lexer gives a SPACE token only for a space that no other token takes, and for a space before
+    /// an error value or a prefix of a different workbook. The tokens
     /// OPEN_BRACE, CLOSE_BRACE, INTERSECT, SPILL, SINGLE_SHEET_PREFIX and INTRA_TABLE_REFERENCE can
     /// include the whitespaces around them. Thus the space of the operator can be in the previous token,
-    /// as in <c>(A1) B1</c> and <c>#REF! B1</c>, or in the current token, as in <c>A1 (B1)</c>
-    /// and <c>A1 #REF!</c>.
+    /// as in <c>(A1) B1</c> and <c>A1# B1</c>, or in the current token, as in <c>A1 (B1)</c>
+    /// and <c>A1 [a]</c>.
     /// </remarks>
     private bool IsIntersectionOperator()
     {
         if (_la == Token.SPACE)
-            return true;
-
-        if (IsSplitRefError())
             return true;
 
         return CanStartRefOperand(_la) && HasSpaceBeforeCurrentToken();
@@ -567,30 +565,6 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     /// </summary>
     private static bool IsWhitespace(char c) => c is ' ' or '\r' or '\n';
 
-    /// <summary>
-    /// Is the parser at a <c>#REF!</c> error after a space?
-    /// </summary>
-    /// <remarks>
-    /// The SPILL token includes the whitespaces before the <c>#</c>. Thus the lexer splits
-    /// <c> #REF!</c> into a SPILL token <c> #</c> and a SINGLE_SHEET_PREFIX token <c>REF!</c>.
-    /// A spill operator cannot have a space before it. If a space comes before the <c>#</c>
-    /// and no whitespace comes after it, the tokens are the <c>#REF!</c> error.
-    /// </remarks>
-    private bool IsSplitRefError()
-    {
-        if (_la != Token.SPILL || LL(1) != Token.SINGLE_SHEET_PREFIX)
-            return false;
-
-        // A SPILL token with a whitespace after the `#` is not a part of `#REF!`.
-        var spillToken = GetCurrentToken();
-        if (spillToken[spillToken.Length - 1] != '#' || !HasSpaceBeforeCurrentToken())
-            return false;
-
-        var prefixToken = _tokens[_tokenIndex + 1];
-        var prefix = _input.AsSpan(prefixToken.StartIndex, prefixToken.Length).TrimEnd();
-        return prefix.Equals("REF!".AsSpan(), StringComparison.OrdinalIgnoreCase);
-    }
-
     private TNode RefRangeExpression(bool replaceFirstAtom = false, TNode? refAtom = default)
     {
         var start = GetStart(replaceFirstAtom);
@@ -617,7 +591,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     {
         var start = GetStart(replaceFirstAtom);
         var refAtomNode = RefAtomExpression(replaceFirstAtom, refAtom);
-        if (_la == Token.SPILL && !IsSplitRefError())
+        if (_la == Token.SPILL)
         {
             Consume();
             return _factory.Unary(_context, new SymbolRange(start, _tokenSource.StartIndex), UnaryOperation.SpillRange, refAtomNode);
@@ -652,26 +626,6 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     Match(Token.REF_CONSTANT);
                     MatchReferenceAfterRefError();
                     return _factory.ErrorNode(_context, new SymbolRange(start, _tokenSource.StartIndex), normalizedError);
-                }
-
-            // The ` #REF!` error after a space is a SPILL token and a SINGLE_SHEET_PREFIX token.
-            case Token.SPILL when IsSplitRefError():
-                {
-                    // The node starts at the `#`, not at the whitespaces before it.
-                    var start = _tokenSource.StartIndex + _tokenSource.Length - 1;
-                    Match(Token.SPILL);
-
-                    // The SINGLE_SHEET_PREFIX token includes the whitespaces after the `!`.
-                    // A reference after a whitespace is the next operand, not a part of the error.
-                    // The whitespaces are the text of the operator, thus the node ends at the `!`.
-                    var errorEnd = _tokenSource.StartIndex + GetCurrentToken().TrimEnd().Length;
-                    var hasWhitespaceAfter = IsWhitespace(_input[_tokenSource.StartIndex + _tokenSource.Length - 1]);
-                    Match(Token.SINGLE_SHEET_PREFIX);
-                    if (hasWhitespaceAfter)
-                        return _factory.ErrorNode(_context, new SymbolRange(start, errorEnd), REF_ERROR.AsSpan());
-
-                    MatchReferenceAfterRefError();
-                    return _factory.ErrorNode(_context, new SymbolRange(start, _tokenSource.StartIndex), REF_ERROR.AsSpan());
                 }
 
             case Token.OPEN_BRACE:

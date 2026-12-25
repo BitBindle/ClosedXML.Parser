@@ -5,6 +5,17 @@ namespace ClosedXML.Parser.Tests;
 public class ReferenceParserTests
 {
     [Theory]
+    [Trait("Issue", "61")]
+    [InlineData(" ")]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void Whitespaces_before_reference_with_sheet_are_not_valid(string whitespaces)
+    {
+        Assert.False(ReferenceParser.TryParseSheetA1(whitespaces + "Sheet1!A1", out _, out _));
+        Assert.False(ReferenceParser.TryParseName(whitespaces + "Sheet1!name", out _, out _));
+    }
+
+    [Theory]
     [MemberData(nameof(ParseA1TestCases))]
     public void ParseA1_parses_cell_area_or_rowspan_or_colspan(string text, ReferenceArea expectedReference)
     {

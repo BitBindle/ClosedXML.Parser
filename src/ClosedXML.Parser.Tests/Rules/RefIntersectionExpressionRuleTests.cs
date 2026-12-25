@@ -88,12 +88,37 @@ public class RefIntersectionExpressionRuleTests
         AssertFormula.SingleNodeParsed(" [1]\n:Sheet1!A1", new BinaryNode(BinaryOperation.Range, localColumn, new SheetReferenceNode("Sheet1", new ReferenceArea(1, 1, A1))));
     }
 
+    [Fact]
+    [Trait("Issue", "58")]
+    public void Sheet_name_after_workbook_index_can_start_with_line_break_after_space()
+    {
+        var a1 = new ReferenceArea(1, 1, A1);
+        var b1 = new ReferenceArea(1, 2, A1);
+        var cell = new ReferenceNode(a1);
+        var errorAndCell = new BinaryNode(BinaryOperation.Intersection, cell, new ValueNode("Error", "#REF!"));
+
+        foreach (var (text, left) in new (string, AstNode)[] { ("A1", cell), ("A1 #REF!", errorAndCell) })
+        {
+            AssertIntersection(text + " [1]\nab!B1", left, new ExternalSheetReferenceNode(1, "\nab", b1));
+            AssertIntersection(text + " [1]\n!B1", left, new ExternalSheetReferenceNode(1, "\n", b1));
+            AssertIntersection(text + " [1]\na:b!B1", left, new ExternalReference3DNode(1, "\na", "b", b1));
+
+            // The colon after the line break is the range operator, not a part of `[1]\n:Sheet1!`.
+            var column = new StructureReferenceNode(null, StructuredReferenceArea.None, "1", "1");
+            AssertIntersection(text + " [1]\n:Sheet1!A1", left, new BinaryNode(BinaryOperation.Range, column, new SheetReferenceNode("Sheet1", a1)));
+        }
+
+        static void AssertIntersection(string formula, AstNode left, AstNode right)
+        {
+            AssertFormula.SingleNodeParsed(formula, new BinaryNode(BinaryOperation.Intersection, left, right));
+        }
+    }
+
     [Theory]
     [Trait("Issue", "54")]
     [InlineData("T[1]!name")]
     [InlineData("T[1]Sheet1!A1")]
     [InlineData("A1\n[1]Sheet1!A1")] // Only a space is the operator.
-    [InlineData("\n[1]Sheet1!A1")]
     [InlineData("A1 [1 ]Sheet1!A1")]
     [InlineData("A1 [x]Sheet1!A1")]
     [InlineData("A1 [1]!A1")]
@@ -177,7 +202,7 @@ public class RefIntersectionExpressionRuleTests
                     a1)
             };
 
-            // The lexer splits ` #REF!` into a SPILL token and a SINGLE_SHEET_PREFIX token.
+            // The spill operator can also include the space before the error.
             yield return new object[]
             {
                 "A1:C3 #REF!",
@@ -197,6 +222,19 @@ public class RefIntersectionExpressionRuleTests
             {
                 "A1 #REF!A1:C3",
                 new BinaryNode(BinaryOperation.Intersection, a1, refError)
+            };
+
+            yield return new object[]
+            {
+                "A1 # #REF!",
+                new BinaryNode(BinaryOperation.Intersection, new UnaryNode(UnaryOperation.SpillRange, a1), refError)
+            };
+
+            // A `#` that is not the start of an error is a spill operator, also after a space.
+            yield return new object[]
+            {
+                "A1 # B1",
+                new BinaryNode(BinaryOperation.Intersection, new UnaryNode(UnaryOperation.SpillRange, a1), b1)
             };
 
             // A spill operator without a space before it stays a spill operator.

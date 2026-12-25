@@ -15,7 +15,7 @@ public class AntlrCompatibilityTests
     {
         foreach (var formula in DataSets.ReadCsv(dataSetFile))
         {
-            var antlrTokens = SeparateSpaceBeforeWorkbook(formula, AssertFormula.GetAntlrTokens(formula));
+            var antlrTokens = SeparateSpaceBeforeOperand(formula, AssertFormula.GetAntlrTokens(formula));
             var rolexTokens = RolexLexer.GetTokensA1(formula.AsSpan());
 
             Assert.Equal(antlrTokens, rolexTokens);
@@ -36,7 +36,7 @@ public class AntlrCompatibilityTests
             if (text.Length < maxLength)
                 texts.AddRange(characters.Select(c => text + c));
 
-            Assert.Equal(AssertFormula.GetAntlrTokens(text), RolexLexer.GetTokensA1(text));
+            Assert.Equal(SeparateSpaceBeforeOperand(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
         }
     }
 
@@ -54,39 +54,75 @@ public class AntlrCompatibilityTests
             if (text.Length < maxLength)
                 texts.AddRange(characters.Select(c => text + c));
 
-            Assert.Equal(SeparateSpaceBeforeWorkbook(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
+            Assert.Equal(SeparateSpaceBeforeOperand(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
+        }
+    }
+
+    [Fact]
+    [Trait("Issue", "58")]
+    public void Produce_same_tokens_for_short_texts_with_error_values()
+    {
+        string[] parts = [" ", "\n", "#", "#REF!", "#N/A", "#DIV/0!", "A1", "(", "1"];
+        const int maxPartCount = 4;
+
+        var texts = new List<(string Text, int PartCount)> { ("", 0) };
+        for (var i = 0; i < texts.Count; ++i)
+        {
+            var (text, partCount) = texts[i];
+            if (partCount < maxPartCount)
+                texts.AddRange(parts.Select(x => (text + x, partCount + 1)));
+
+            Assert.Equal(SeparateSpaceBeforeOperand(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
         }
     }
 
     /// <summary>
-    /// The grammar of the lexer has the whitespaces before the bracket in the INTRA_TABLE_REFERENCE token. The
-    /// Rolex lexer reads them as a separate token, if the bracket is the start of a prefix of a different workbook.
+    /// The grammar of the lexer has the whitespaces before the bracket in the INTRA_TABLE_REFERENCE token and the
+    /// whitespaces before the <c>#</c> in the SPILL token. The Rolex lexer reads them as a separate token, if a prefix
+    /// of a different workbook or an error value starts after them. It also reads the line breaks at the start of a
+    /// formula as a separate token.
     /// </summary>
-    private static IReadOnlyList<Token> SeparateSpaceBeforeWorkbook(string formula, IReadOnlyList<Token> tokens)
+    private static IReadOnlyList<Token> SeparateSpaceBeforeOperand(string formula, IReadOnlyList<Token> tokens)
     {
+        var lineBreaks = formula[..^formula.TrimStart('\r', '\n', ' ').Length];
+        var isStartWithoutToken = tokens[0].SymbolId is Token.SINGLE_SHEET_PREFIX or Token.ErrorSymbolId;
+        if (isStartWithoutToken && lineBreaks.Length > 0 && lineBreaks.Length < formula.Length && formula[lineBreaks.Length] != '!')
+            tokens = Separate(0, 0, lineBreaks.Length, AssertFormula.GetAntlrTokens(formula[lineBreaks.Length..]));
+
         for (var i = 0; i < tokens.Count; ++i)
         {
             var token = tokens[i];
-            if (token.SymbolId != Token.INTRA_TABLE_REFERENCE)
+            if (token.SymbolId is not (Token.INTRA_TABLE_REFERENCE or Token.SPILL))
                 continue;
 
             var text = formula.Substring(token.StartIndex, token.Length);
-            var whitespaces = text[..text.IndexOf('[')];
-            if (!whitespaces.Contains(' ') || !text.EndsWith(']'))
+            var isSpill = token.SymbolId == Token.SPILL;
+            var whitespaces = text[..text.IndexOf(isSpill ? '#' : '[')];
+            var isBeforeColon = formula[(token.StartIndex + token.Length)..].StartsWith(':');
+            var isSpace = whitespaces.Contains(' ') || (i == 0 && whitespaces.Length > 0);
+            if (!isSpace || (!isSpill && isBeforeColon))
                 continue;
 
-            var bracketIndex = token.StartIndex + whitespaces.Length;
-            var tokensAtBracket = AssertFormula.GetAntlrTokens(formula[bracketIndex..]);
-            if (tokensAtBracket[0].SymbolId is not (Token.BOOK_PREFIX or Token.SINGLE_SHEET_PREFIX or Token.SHEET_RANGE_PREFIX))
+            var operandIndex = token.StartIndex + whitespaces.Length;
+            var operandTokens = AssertFormula.GetAntlrTokens(formula[operandIndex..]);
+            var isSeparate = isSpill
+                ? operandTokens[0].SymbolId is Token.REF_CONSTANT or Token.NONREF_ERRORS
+                : operandTokens[0].SymbolId is Token.BOOK_PREFIX or Token.SINGLE_SHEET_PREFIX or Token.SHEET_RANGE_PREFIX;
+            if (!isSeparate)
                 continue;
 
-            var separateTokens = tokens.Take(i).ToList();
-            separateTokens.Add(new Token(Token.SPACE, token.StartIndex, whitespaces.Length));
-            separateTokens.AddRange(tokensAtBracket.Select(x => new Token(x.SymbolId, x.StartIndex + bracketIndex, x.Length)));
-            tokens = separateTokens;
+            tokens = Separate(i, token.StartIndex, whitespaces.Length, operandTokens);
         }
 
         return tokens;
+
+        IReadOnlyList<Token> Separate(int tokenCount, int startIndex, int spaceLength, IReadOnlyList<Token> operandTokens)
+        {
+            var separateTokens = tokens.Take(tokenCount).ToList();
+            separateTokens.Add(new Token(Token.SPACE, startIndex, spaceLength));
+            separateTokens.AddRange(operandTokens.Select(x => new Token(x.SymbolId, x.StartIndex + startIndex + spaceLength, x.Length)));
+            return separateTokens;
+        }
     }
 }
 
