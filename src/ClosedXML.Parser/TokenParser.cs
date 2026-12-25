@@ -424,186 +424,257 @@ internal static class TokenParser
         return row;
     }
 
-    internal static void ParseIntraTableReference(ReadOnlySpan<char> input, out StructuredReferenceArea area, out ReadOnlySpan<char> firstColumn, out ReadOnlySpan<char> lastColumn)
+    /// <summary>
+    /// Read the area and the columns of a structured reference. The lexer accepts some texts that
+    /// are not in the grammar, for example <c>[ ]</c> and <c>[[A][B]]</c>.
+    /// </summary>
+    /// <param name="input">The token <c>INTRA_TABLE_REFERENCE</c>. Whitespaces can be around it.</param>
+    /// <param name="area">The area of the table.</param>
+    /// <param name="firstColumn">The first column, unescaped, or empty for no column.</param>
+    /// <param name="lastColumn">The last column, unescaped, or empty if there is no range of columns.</param>
+    /// <returns><c>false</c> if the text is not in the grammar.</returns>
+    internal static bool TryParseIntraTableReference(ReadOnlySpan<char> input, out StructuredReferenceArea area, out ReadOnlySpan<char> firstColumn, out ReadOnlySpan<char> lastColumn)
     {
-        // Skip first char, it's always '['
-        var i = 1;
-        if (input[i] == '#')
+        area = StructuredReferenceArea.None;
+        firstColumn = ReadOnlySpan<char>.Empty;
+        lastColumn = ReadOnlySpan<char>.Empty;
+
+        input = SkipWhiteSpaces(input);
+        if (input[1] == '#')
         {
             // Pattern is a KEYWORD
-            area = GetArea(input, i);
-            firstColumn = ReadOnlySpan<char>.Empty;
-            lastColumn = ReadOnlySpan<char>.Empty;
-            return;
+            return TryReadKeyword(ref input, ref area);
         }
 
-        if (input[i] != '[' && input[i] != ' ')
+        // Skip the outer brackets. Only whitespaces can be after the end bracket.
+        var end = input.Length - 1;
+        while (IsWhiteSpace(input[end]))
+            end--;
+
+        var rest = input[1..end];
+        if (rest.IsEmpty)
         {
-            // Pattern is '[]', '[First]' or '[First:Last]' or '[First:[Last]]'
-            // because simple column can't start with a space.
-            area = StructuredReferenceArea.None;
-            if (input[i] == ']')
-            {
-                // Pattern is '[]', i.e. whole table.
-                firstColumn = ReadOnlySpan<char>.Empty;
-                lastColumn = ReadOnlySpan<char>.Empty;
-                return;
-            }
-
-            // Read simple column
-            i = GetStructuredName(input, i, out firstColumn);
-            if (i < input.Length && input[i] == ':')
-                GetStructuredName(input, i + 1, out lastColumn);
-            else
-                lastColumn = ReadOnlySpan<char>.Empty;
-
-            return;
+            // Pattern is '[]', i.e. whole table.
+            return true;
         }
 
-        // Pattern is SPACED_LBRACKET INNER_REFERENCE SPACED_RBRACKET
-
-        // Skip potential whitespaces at the beginning of a structured reference (SPACED_LBRACKET)
-        i = SkipWhitespaces(input, i);
-        area = StructuredReferenceArea.None;
-        if (input[i + 1] == '#')
+        // Pattern is SPACED_LBRACKET INNER_REFERENCE SPACED_RBRACKET or '[' SIMPLE_COLUMN_NAME ']'
+        rest = SkipToColumn(rest);
+        while (rest.Length > 1 && rest[0] == '[' && rest[1] == '#')
         {
-            // Inner reference contains a keyword.
-            var listItem = GetArea(input, ++i);
-            i += GetLength(listItem) + 1;
-            area |= listItem;
+            if (!TryReadKeyword(ref rest, ref area))
+                return false;
 
-            if (IsEndOfInnerReference(input, i))
-            {
-                // Pattern is a keyword list without a column, for example '[[#Data]]'.
-                firstColumn = ReadOnlySpan<char>.Empty;
-                lastColumn = ReadOnlySpan<char>.Empty;
-                return;
-            }
-
-            i = SkipComma(input, i);
-        }
-
-        if (input[i + 1] == '#')
-        {
-            // Item is a keyword list, either
-            // * '[#Headers]' SPACED_COMMA '[#Data]'
-            // * '[#Data]' SPACED_COMMA '[#Totals]'
-            var listItem = GetArea(input, ++i);
-            i += GetLength(listItem) + 1;
-            area |= listItem;
-
-            if (IsEndOfInnerReference(input, i))
+            rest = SkipWhiteSpaces(rest);
+            if (rest.IsEmpty)
             {
                 // Pattern is a keyword list without a column, for example '[[#Data],[#Totals]]'.
-                firstColumn = ReadOnlySpan<char>.Empty;
-                lastColumn = ReadOnlySpan<char>.Empty;
-                return;
+                return true;
             }
 
-            i = SkipComma(input, i);
+            if (rest[0] != ',')
+                return false;
+
+            rest = SkipToColumn(rest[1..]);
         }
 
-        // KEYWORD_LIST can contain at most two item specifiers.
-        // After keyword list, we get either a COLUMN or a COLUMN:COLUMN
-        i = GetStructuredName(input, i, out firstColumn);
-        if (i < input.Length && input[i] == ':')
-            GetStructuredName(input, i + 1, out lastColumn);
-        else
-            lastColumn = ReadOnlySpan<char>.Empty;
+        // After the keyword list, we get either a COLUMN or a COLUMN:COLUMN
+        if (rest.IsEmpty)
+            return false;
+
+        if (rest[0] != '[')
+            return TryReadSimpleColumns(rest, out firstColumn, out lastColumn);
+
+        if (!TryReadBracketColumn(ref rest, out firstColumn))
+            return false;
+
+        rest = SkipWhiteSpaces(rest);
+        if (rest.IsEmpty)
+            return true;
+
+        if (rest[0] != ':')
+            return false;
+
+        rest = rest[1..];
+        var bracketColumn = SkipWhiteSpaces(rest);
+        if (!bracketColumn.IsEmpty && bracketColumn[0] == '[')
+            return TryReadBracketColumn(ref bracketColumn, out lastColumn) && SkipWhiteSpaces(bracketColumn).IsEmpty;
+
+        return TryReadSimpleColumn(rest, out lastColumn);
     }
 
     /// <summary>
-    /// Is the char at <paramref name="i"/>, after optional whitespaces, the end bracket of the
-    /// inner reference (SPACED_RBRACKET)? A comma is there if a keyword or a column follows.
+    /// Skip whitespaces before a bracket. A simple column name can start with a line break, thus
+    /// skip only spaces before it.
     /// </summary>
-    private static bool IsEndOfInnerReference(ReadOnlySpan<char> input, int i)
+    private static ReadOnlySpan<char> SkipToColumn(ReadOnlySpan<char> input)
     {
-        i = SkipWhitespaces(input, i);
-        return input[i] == ']';
+        var rest = SkipWhiteSpaces(input);
+        return rest.IsEmpty || rest[0] == '[' ? rest : input.TrimStart(' ');
     }
 
-    private static int SkipComma(ReadOnlySpan<char> input, int i)
+    private static ReadOnlySpan<char> SkipWhiteSpaces(ReadOnlySpan<char> input)
     {
-        // comma might be wrapped in whitespaces.
-        i = SkipWhitespaces(input, i);
+        var i = 0;
+        while (i < input.Length && IsWhiteSpace(input[i]))
+            i++;
 
-        Debug.Assert(input[i] == ',');
-        i++;
-        i = SkipWhitespaces(input, i);
-        return i;
-    }
-
-    private static int SkipWhitespaces(ReadOnlySpan<char> input, int i)
-    {
-        for (; i < input.Length; i++)
-        {
-            if (!IsWhiteSpace(input[i]))
-                break;
-        }
-
-        return i;
+        return input[i..];
     }
 
     /// <summary>
-    /// Read a structured name until the end bracket or column
+    /// Read one or two columns without an inner bracket at the start, for example <c>First</c>,
+    /// <c>First:Last</c> or <c>First:[Last]</c>.
     /// </summary>
-    /// <param name="input">Input span.</param>
-    /// <param name="startIdx">First index of expected name. It will either contain a bracket or first letter of column name.</param>
-    /// <param name="columnName">Parsed name.</param>
-    private static int GetStructuredName(ReadOnlySpan<char> input, int startIdx, out ReadOnlySpan<char> columnName)
+    /// <remarks>
+    /// A colon can also be a character of the name. The first colon that can separate two simple
+    /// column names makes a range. A simple column name has no space at the start or the end.
+    /// </remarks>
+    private static bool TryReadSimpleColumns(ReadOnlySpan<char> input, out ReadOnlySpan<char> firstColumn, out ReadOnlySpan<char> lastColumn)
     {
-        var nameStart = startIdx + (input[startIdx] == '[' ? 1 : 0);
-        var i = nameStart;
+        firstColumn = ReadOnlySpan<char>.Empty;
+        lastColumn = ReadOnlySpan<char>.Empty;
+        input = input.TrimEnd(' ');
+
+        var separator = -1;
+        var separatorTickCount = 0;
         var tickCount = 0;
-        var c = input[i];
-        for (; c is not ']' and not ':'; c = input[++i])
+        for (var i = 0; i < input.Length; i++)
         {
+            switch (input[i])
+            {
+                case '\'':
+                    if (!IsEscape(input, i))
+                        return false;
+
+                    i++;
+                    tickCount++;
+                    break;
+
+                case ':':
+                    var isSeparator = separator < 0 && i > 0 && input[i - 1] != ' ' && i + 1 < input.Length && input[i + 1] != ' ';
+                    if (isSeparator)
+                    {
+                        separator = i;
+                        separatorTickCount = tickCount;
+                    }
+
+                    break;
+
+                case '[':
+                    // The last column is in brackets, so the separator is directly before the bracket.
+                    var first = input[..i];
+                    while (!first.IsEmpty && IsWhiteSpace(first[^1]))
+                        first = first[..^1];
+
+                    if (first.Length < 2 || first[^1] != ':' || first[^2] == ' ')
+                        return false;
+
+                    firstColumn = Unescape(first[..^1], tickCount);
+                    var last = input[i..];
+                    return TryReadBracketColumn(ref last, out lastColumn) && SkipWhiteSpaces(last).IsEmpty;
+
+                case ']' or '#':
+                    return false;
+            }
+        }
+
+        if (separator < 0)
+        {
+            firstColumn = Unescape(input, tickCount);
+            return true;
+        }
+
+        firstColumn = Unescape(input[..separator], separatorTickCount);
+        lastColumn = Unescape(input[(separator + 1)..], tickCount - separatorTickCount);
+        return true;
+    }
+
+    /// <summary>
+    /// Read a last column without inner brackets. The input has only the column.
+    /// </summary>
+    private static bool TryReadSimpleColumn(ReadOnlySpan<char> input, out ReadOnlySpan<char> column)
+    {
+        column = ReadOnlySpan<char>.Empty;
+        input = input.TrimEnd(' ');
+        if (input.IsEmpty || input[0] == ' ' || !TryGetNameLength(input, out var length, out var tickCount) || length != input.Length)
+            return false;
+
+        column = Unescape(input, tickCount);
+        return true;
+    }
+
+    /// <summary>
+    /// Read a column in inner brackets. A colon and the outer spaces are a part of the name.
+    /// </summary>
+    private static bool TryReadBracketColumn(scoped ref ReadOnlySpan<char> rest, out ReadOnlySpan<char> column)
+    {
+        column = ReadOnlySpan<char>.Empty;
+        var name = rest[1..];
+        if (!TryGetNameLength(name, out var length, out var tickCount) || length == name.Length || name[length] != ']')
+            return false;
+
+        rest = name[(length + 1)..];
+        name = name[..length];
+        if (name.TrimStart(' ').IsEmpty)
+            return false;
+
+        column = Unescape(name, tickCount);
+        return true;
+    }
+
+    /// <summary>
+    /// Get the length of the escaped name up to the first bracket or <c>#</c> without a tick.
+    /// </summary>
+    private static bool TryGetNameLength(ReadOnlySpan<char> input, out int length, out int tickCount)
+    {
+        tickCount = 0;
+        for (length = 0; length < input.Length; length++)
+        {
+            var c = input[length];
+            if (c is '[' or ']' or '#')
+                break;
+
             if (c == '\'')
             {
-                i++;
+                if (!IsEscape(input, length))
+                    return false;
+
+                length++;
                 tickCount++;
             }
         }
 
-        columnName = Unescape(input.Slice(nameStart, i - nameStart), tickCount);
-        return i + (c == ']' ? 1 : 0); // char after last bracket
+        return true;
     }
 
-    private static StructuredReferenceArea GetArea(ReadOnlySpan<char> input, int i)
+    /// <summary>
+    /// Is the tick directly before a character that needs a tick?
+    /// </summary>
+    private static bool IsEscape(ReadOnlySpan<char> input, int tickIndex)
     {
-        // Tokenizer has taken care that input can contain only valid values = only first two chars is enough.
-        var item = input[i + 1] switch
-        {
-            'A' => StructuredReferenceArea.All,
-            'a' => StructuredReferenceArea.All,
-            'D' => StructuredReferenceArea.Data,
-            'd' => StructuredReferenceArea.Data,
-            'H' => StructuredReferenceArea.Headers,
-            'h' => StructuredReferenceArea.Headers,
-            'T' => input[i + 2] switch
-            {
-                'O' => StructuredReferenceArea.Totals,
-                'o' => StructuredReferenceArea.Totals,
-                'H' => StructuredReferenceArea.ThisRow,
-                'h' => StructuredReferenceArea.ThisRow,
-                _ => throw new NotSupportedException()
-            },
-            _ => throw new NotSupportedException()
-        };
-        return item;
+        return tickIndex + 1 < input.Length && input[tickIndex + 1] is '\'' or '[' or ']' or '#';
     }
 
-    private static int GetLength(StructuredReferenceArea item)
+    /// <summary>
+    /// Read a keyword with its brackets, for example <c>[#Data]</c>, and add it to the area.
+    /// </summary>
+    private static bool TryReadKeyword(ref ReadOnlySpan<char> rest, ref StructuredReferenceArea area)
     {
-        return item switch
+        var (keyword, keywordArea) = (rest.Length > 3 ? rest[2] : '\0') switch
         {
-            StructuredReferenceArea.All => 4,
-            StructuredReferenceArea.Data => 5,
-            StructuredReferenceArea.Headers => 8,
-            StructuredReferenceArea.ThisRow => 9,
-            StructuredReferenceArea.Totals => 7,
-            _ => throw new InvalidOperationException()
+            'A' => ("[#All]", StructuredReferenceArea.All),
+            'D' => ("[#Data]", StructuredReferenceArea.Data),
+            'H' => ("[#Headers]", StructuredReferenceArea.Headers),
+            'T' when rest[3] == 'o' => ("[#Totals]", StructuredReferenceArea.Totals),
+            _ => ("[#This Row]", StructuredReferenceArea.ThisRow),
         };
+        if (!rest.StartsWith(keyword))
+            return false;
+
+        rest = rest[keyword.Length..];
+        area |= keywordArea;
+        return true;
     }
 
     private static bool IsWhiteSpace(char c)

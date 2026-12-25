@@ -712,7 +712,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     Consume();
                     if (_la == Token.INTRA_TABLE_REFERENCE)
                     {
-                        TokenParser.ParseIntraTableReference(GetCurrentToken(), out var specifics, out var firstColumn, out var lastColumn);
+                        ParseIntraTableReference(GetCurrentToken(), out var specifics, out var firstColumn, out var lastColumn);
                         Consume();
                         var range = GetStructureReferenceRange(start);
                         return _factory.StructureReference(_context, range, localName, specifics, firstColumn, lastColumn.IsEmpty ? firstColumn : lastColumn);
@@ -754,7 +754,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     Match(Token.NAME);
                     if (_la == Token.INTRA_TABLE_REFERENCE)
                     {
-                        TokenParser.ParseIntraTableReference(GetCurrentToken(), out var specifics, out var firstColumn, out var lastColumn);
+                        ParseIntraTableReference(GetCurrentToken(), out var specifics, out var firstColumn, out var lastColumn);
                         Consume();
                         var range = GetStructureReferenceRange(start);
                         return _factory.ExternalStructureReference(_context, range, bookPrefix, externalName, specifics, firstColumn, lastColumn.IsEmpty ? firstColumn : lastColumn);
@@ -801,7 +801,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                 {
                     var start = _tokenSource.StartIndex;
                     var localTableReference = GetCurrentToken();
-                    TokenParser.ParseIntraTableReference(localTableReference, out var specifics, out var firstColumn, out var lastColumn);
+                    ParseIntraTableReference(localTableReference, out var specifics, out var firstColumn, out var lastColumn);
                     Consume();
                     var range = GetStructureReferenceRange(start);
                     return _factory.StructureReference(_context, range, specifics, firstColumn, lastColumn.IsEmpty ? firstColumn : lastColumn);
@@ -1201,6 +1201,12 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     /// e.g. in <c>IF(TRUE,A1:A3) (A2:A5)</c>.
     /// </summary>
     private bool IsLambdaCall() => _la == Token.OPEN_BRACE && !HasSpaceBeforeCurrentToken();
+
+    private void ParseIntraTableReference(ReadOnlySpan<char> token, out StructuredReferenceArea area, out ReadOnlySpan<char> firstColumn, out ReadOnlySpan<char> lastColumn)
+    {
+        if (!TokenParser.TryParseIntraTableReference(token, out area, out firstColumn, out lastColumn))
+            throw Error($"The text `{token}` is not a structured reference.");
+    }
 
     /// <summary>
     /// Get the range of the structured reference from <paramref name="start"/> to the current token.

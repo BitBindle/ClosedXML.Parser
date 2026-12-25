@@ -81,11 +81,40 @@ public class CopyVisitorTests
     }
 
     [Theory]
+    [Trait("Issue", "52")]
+    [InlineData("T[[x:y]]", "T[[x:y]]")]
+    [InlineData("T[[:]]", "T[[:]]")]
+    [InlineData("T[A:]", "T[[A:]]")]
+    [InlineData("T[[ x]]", "T[[ x]]")]
+    [InlineData("T[[x ]]", "T[[x ]]")]
+    [InlineData("[[ '#x ]]", "[[ '#x ]]")]
+    [InlineData("T[[\n]]", "T[[\n]]")]
+    [InlineData("T[[\r \n]]", "T[[\r \n]]")]
+    [InlineData("[4]!T[[x:y]]", "[4]!T[[x:y]]")]
+    [InlineData("T[[#Data],[ x:y]]", "T[[#Data],[ x:y]]")]
+    [InlineData("T[[x:y]:[ z]]", "T[[x:y]:[ z]]")]
+    // The other names do not need the inner brackets.
+    [InlineData("T[[x]]", "T[x]")]
+    [InlineData("T[[a, b.c]]", "T[a, b.c]")]
+    [InlineData("T[[\nx\n]]", "T[\nx\n]")]
+    [InlineData("T[ x ]", "T[x]")]
+    [InlineData("T[]", "T[]")]
+    public void Column_has_inner_brackets_if_the_parser_needs_them(string formula, string expected)
+    {
+        AssertChangesA1(formula, new RefModVisitor(), expected);
+        AssertChangesA1(formula, new CopyVisitor(), expected);
+        Assert.Equal(expected, FormulaConverter.ToR1C1(formula, 1, 1));
+        Assert.Equal(expected, FormulaConverter.ToA1(formula, 1, 1));
+        Assert.Equal(expected, FormulaConverter.ToA1(expected, 1, 1));
+    }
+
+    [Theory]
     [Trait("Issue", "53")]
     [InlineData("T[A] T[B]", "T[A] T[B]")]
     [InlineData("SUM(T[a] T[#Data])", "SUM(T[a] T[#Data])")]
     [InlineData("[A]  [B]", "[A]  [B]")]
     [InlineData("T[[A]] C1", "T[A] C1")]
+    [InlineData("C1 [ [A] ]", "C1 [A]")]
     [InlineData("T[A:B]\n [[#Data],[A]]", "T[[A]:[B]]\n [[#Data],[A]]")]
     [InlineData("[4]!T[A] ([B] )", "[4]!T[A] ([B] )")]
     [InlineData("SUM( [A] , T[B] : T[C] )", "SUM( [A] , T[B] : T[C] )")]
@@ -145,7 +174,7 @@ public class CopyVisitorTests
                 if (left.EndsWith("name") && right == "[a]")
                     continue;
 
-                foreach (var space in new[] { " ", "  " })
+                foreach (var space in new[] { " ", "  ", " \n " })
                 {
                     var formula = left + space + right;
                     var expected = newLeft + space + newRight;
