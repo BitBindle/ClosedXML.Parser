@@ -126,6 +126,7 @@ public class StructureReferenceRuleTests
     [InlineData("T[[A]'']")]
     [InlineData("T[A[B]]")]
     [InlineData("T[A :[B]]")]
+    [InlineData("T[:[B]]")]
     [InlineData("T[A[ :]]")]
     // A tick must be directly before the character.
     [InlineData("T[a' ]]")]

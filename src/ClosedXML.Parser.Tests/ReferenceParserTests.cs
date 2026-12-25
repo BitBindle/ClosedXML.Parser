@@ -394,4 +394,20 @@ public class ReferenceParserTests
             };
         }
     }
+
+    [Fact]
+    [Trait("Issue", "53")]
+    public void Unquoted_sheet_name_cant_start_with_at_sign()
+    {
+        // The character is the operator of the implicit intersection.
+        Assert.False(ReferenceParser.TryParseSheetA1("@Sheet1!A1", out _, out _));
+        Assert.False(ReferenceParser.TryParseA1("@Sheet1!A1", out _, out _));
+        Assert.False(ReferenceParser.TryParseSheetName("@Sheet1!Name", out _, out _));
+        Assert.False(ReferenceParser.TryParseName("@Sheet1!Name", out _, out _));
+
+        Assert.True(ReferenceParser.TryParseSheetA1("'@Sheet1'!A1", out var referenceSheet, out _));
+        Assert.Equal("@Sheet1", referenceSheet);
+        Assert.True(ReferenceParser.TryParseSheetName("'@Sheet1'!Name", out var nameSheet, out _));
+        Assert.Equal("@Sheet1", nameSheet);
+    }
 }
