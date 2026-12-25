@@ -126,8 +126,9 @@ internal class RolexLexer
     /// of a different workbook starts at the bracket, and the space is the intersection operator or
     /// is at the start of the formula. No formula has a sheet name or a <c>!</c> directly after a
     /// structured reference, so the text has only one meaning.
-    /// A sheet name can start with a line break. But <c> [1]\n:Sheet1!A1</c> is a range that starts with
-    /// a column, so a token with a whitespace after the bracket does not change.
+    /// A sheet name can start with a line break. Thus the text <c> [1]\n:Sheet1!A1</c> has two meanings:
+    /// a range that starts with a column, and a range of sheets. It is a range that starts with a
+    /// column, so a token before a colon does not change.
     /// </para>
     /// <para>
     /// The SPILL token includes the whitespaces before the <c>#</c>. Thus the longest token of
@@ -143,12 +144,15 @@ internal class RolexLexer
 
         var text = input.Slice(startIdx, token.Length);
         var spaceLength = text.IndexOfAnyExcept(" \r\n");
-        if (!text[..spaceLength].Contains(' ') || text[^1] is not (']' or '#'))
+        if (!text[..spaceLength].Contains(' '))
             return token;
 
-        // The index of a workbook has only digits. The token has at least one char after the bracket.
-        if (token.SymbolId == Token.INTRA_TABLE_REFERENCE && !char.IsAsciiDigit(text[spaceLength + 1]))
-            return token;
+        if (token.SymbolId == Token.INTRA_TABLE_REFERENCE)
+        {
+            // The index of a workbook has only digits. The token has at least one char after the bracket.
+            if (!char.IsAsciiDigit(text[spaceLength + 1]) || input[(startIdx + token.Length)..].StartsWith(':'))
+                return token;
+        }
 
         var operand = GetLongestToken(input, startIdx + spaceLength, dfaTable, ref failedLoop).SymbolId;
         var isSeparate = token.SymbolId == Token.SPILL

@@ -259,6 +259,19 @@ public class AstFactoryTests
 
     [Theory]
     [Trait("Issue", "58")]
+    [InlineData("A1 (B1)", 2, 7)]
+    [InlineData("A1 #REF! (B1)", 8, 13)]
+    [InlineData("A1 #REF! \n(B1) ", 8, 14)]
+    public void Range_of_nested_node_includes_whitespaces_before_brace(string formula, int start, int end)
+    {
+        // The space of the intersection operator is a part of the brace token.
+        var result = new List<SymbolRange>();
+        FormulaParser<object?, string, List<SymbolRange>>.CellFormulaA1(formula, result, new NestedOperationVisitor());
+        Assert.Equal(new[] { new SymbolRange(start, end) }, result);
+    }
+
+    [Theory]
+    [Trait("Issue", "58")]
     [InlineData(" #REF!+1", 1, 8)]
     [InlineData("A1 #REF! ", 0, 8)]
     public void Range_of_operation_with_error_does_not_include_whitespaces_around_operation(string formula, int start, int end)

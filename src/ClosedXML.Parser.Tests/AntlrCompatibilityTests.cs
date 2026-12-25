@@ -92,7 +92,8 @@ public class AntlrCompatibilityTests
             var text = formula.Substring(token.StartIndex, token.Length);
             var isSpill = token.SymbolId == Token.SPILL;
             var whitespaces = text[..text.IndexOf(isSpill ? '#' : '[')];
-            if (!whitespaces.Contains(' ') || !text.EndsWith(isSpill ? '#' : ']'))
+            var isBeforeColon = formula[(token.StartIndex + token.Length)..].StartsWith(':');
+            if (!whitespaces.Contains(' ') || (!isSpill && isBeforeColon))
                 continue;
 
             var operandIndex = token.StartIndex + whitespaces.Length;
