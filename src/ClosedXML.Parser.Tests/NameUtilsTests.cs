@@ -102,6 +102,20 @@ public class NameUtilsTests
     }
 
     [Theory]
+    [Trait("Issue", "63")]
+    [InlineData("TRUE", true)]
+    [InlineData("FALSE", true)]
+    [InlineData("true", true)]
+    [InlineData("False", true)]
+    [InlineData("TRUE1", false)]
+    [InlineData("TRUEX", false)]
+    [InlineData("_FALSE", false)]
+    public void Name_that_reads_as_logical_value_should_be_quoted(string sheetName, bool shouldBeQuoted)
+    {
+        Assert.Equal(shouldBeQuoted, NameUtils.ShouldQuote(sheetName));
+    }
+
+    [Theory]
     [Trait("Issue", "6")]
     [InlineData("1")]
     [InlineData("2023")]
