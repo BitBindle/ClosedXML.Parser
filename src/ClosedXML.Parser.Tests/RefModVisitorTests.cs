@@ -17,6 +17,8 @@ public class RefModVisitorTests
     [Theory]
     [Trait("Issue", "6")]
     [InlineData("Old!B7", "Old", "Q3", "'Q3'!B7")]
+    [InlineData("Old!B7", "Old", "TRUE", "'TRUE'!B7")]
+    [InlineData("SUM('false'!B7,Old:Last!B7)", "Old", "True", "SUM('false'!B7,'True:Last'!B7)")]
     [InlineData("Old!B7", "Old", "RC", "'RC'!B7")]
     [InlineData("Old!B7:Old!C8", "Old", "R1C1", "'R1C1'!B7:'R1C1'!C8")]
     [InlineData("SUM(Old!B7)", "Old", "2023", "SUM('2023'!B7)")]

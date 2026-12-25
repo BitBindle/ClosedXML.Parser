@@ -61,13 +61,19 @@ public static class NameUtils
     /// though it can be non-first character.
     /// A name that reads as an A1 or R1C1 reference, for example <c>Q3</c> or <c>RC</c>,
     /// also needs quotes. Without the quotes, the formula refers to a cell or is not valid.
+    /// Excel also quotes <c>TRUE</c> and <c>FALSE</c>, because they are logical values.
     /// </remarks>
     /// <param name="name">The name. Must be at least 1 char long.</param>
     /// <returns>True, if the sheet name should be quoted in formula.</returns>
     /// <exception cref="ArgumentException">If name is empty.</exception>
     public static bool ShouldQuote(ReadOnlySpan<char> name)
     {
-        return HasCharacterThatNeedsQuotes(name) || IsA1Reference(name) || IsR1C1Reference(name);
+        return HasCharacterThatNeedsQuotes(name) || IsA1Reference(name) || IsR1C1Reference(name) || IsLogical(name);
+    }
+
+    private static bool IsLogical(ReadOnlySpan<char> name)
+    {
+        return name.Equals("TRUE", StringComparison.OrdinalIgnoreCase) || name.Equals("FALSE", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
