@@ -15,7 +15,10 @@ public enum UnaryOperation
     /// <summary>Suffix percent operation.</summary>
     Percent,
 
-    /// <summary>Prefix range intersection operation.</summary>
+    /// <summary>
+    /// Prefix implicit intersection operation <c>@</c>. The operand is a reference, a constant, an array, a function
+    /// call or an expression in braces.
+    /// </summary>
     ImplicitIntersection,
 
     /// <summary>Suffix range spill operation.</summary>
