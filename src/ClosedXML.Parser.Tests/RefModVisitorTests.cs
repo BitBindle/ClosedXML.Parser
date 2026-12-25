@@ -49,6 +49,16 @@ public class RefModVisitorTests
     }
 
     [Theory]
+    [Trait("Issue", "53")]
+    [InlineData("!#REF!")]
+    [InlineData("SUM(!#ref!,1)")]
+    public void ErrorNode_without_sheet_name_keeps_formula(string formula)
+    {
+        var factory = new FormulaVisitor { SheetMap = { { "Old", "New" } } };
+        AssertChangesA1(formula, factory, formula);
+    }
+
+    [Theory]
     [InlineData("[1]Old!#REF!")]
     [InlineData("'[1]Old'!#REF!")]
     public void ErrorNode_keeps_sheet_of_other_workbook(string formula)

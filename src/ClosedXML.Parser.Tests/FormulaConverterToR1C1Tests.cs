@@ -249,9 +249,15 @@ public class FormulaConverterToR1C1Tests
     [InlineData("100 %", 1, 1, "100 %")]
     [InlineData("@D8", 2, 5, "@R[6]C[-1]")]
     [InlineData("D8#", 2, 5, "R[6]C[-1]#")]
+    [InlineData("@Sheet1!D8", 2, 5, "@Sheet1!R[6]C[-1]")]
+    [InlineData("@Sheet1:Sheet2!D8", 2, 5, "@Sheet1:Sheet2!R[6]C[-1]")]
+    [InlineData("@[1]Sheet1!D8", 2, 5, "@[1]Sheet1!R[6]C[-1]")]
+    [InlineData("@Sheet1!name", 2, 5, "@Sheet1!name")]
+    [InlineData("\n@Sheet1!$D$8:E9", 2, 5, "\n@Sheet1!R8C4:R[7]C")]
     public void Unary(string a1, int row, int col, string r1c1)
     {
         Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, row, col));
+        Assert.Equal(a1, FormulaConverter.ToA1(r1c1, row, col));
     }
 
     [Theory]

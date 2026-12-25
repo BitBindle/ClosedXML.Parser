@@ -74,6 +74,10 @@ public class RefModVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, M
             return TransformedSymbol.ToText(ctx.Formula, range, REF_ERROR);
         }
 
+        // `!#REF!` has no sheet name.
+        if (symbol[0] == '!')
+            return TransformedSymbol.CopyOriginal(ctx.Formula, range);
+
         // Sheet!#REF! is a valid formula per grammar and Excel, though it displeases me.
         // The sheet prefix can be in quotes and can have a workbook index, so parse it.
         var sheetPrefix = symbol.Slice(0, symbol.Length - REF_ERROR.Length);

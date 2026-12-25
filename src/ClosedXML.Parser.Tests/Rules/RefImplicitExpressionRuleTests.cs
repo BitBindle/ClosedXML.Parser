@@ -68,4 +68,36 @@ public class RefImplicitExpressionRuleTests
             }
         });
     }
+
+    [Fact]
+    [Trait("Issue", "53")]
+    public void Implicit_intersection_operator_before_sheet_name_is_not_part_of_sheet_name()
+    {
+        var a1 = new ReferenceArea(1, 1, A1);
+        var rows = new ReferenceArea(new RowCol(ReferenceAxisType.Relative, 1, ReferenceAxisType.None, 0, A1), new RowCol(ReferenceAxisType.Relative, 4, ReferenceAxisType.None, 0, A1));
+        var a1A4 = new ReferenceArea(new RowCol(1, 1, A1), new RowCol(4, 1, A1));
+
+        AssertIntersection("@Sheet1!A1:A4", new SheetReferenceNode("Sheet1", a1A4));
+        AssertIntersection("@Sheet1!1:4", new SheetReferenceNode("Sheet1", rows));
+        AssertIntersection("@Sheet1!name", new SheetNameNode("Sheet1", "name"));
+        AssertIntersection("@Sheet1:Sheet2!A1", new Reference3DNode("Sheet1", "Sheet2", a1));
+        AssertIntersection("@AB:Sheet2!A1", new Reference3DNode("AB", "Sheet2", a1));
+        AssertIntersection("@[3]Sheet1!A1", new ExternalSheetReferenceNode(3, "Sheet1", a1));
+        AssertIntersection("@ \n Sheet1!A1", new SheetReferenceNode("Sheet1", a1));
+        AssertIntersection("@'Sheet1'!A1", new SheetReferenceNode("Sheet1", a1));
+        AssertIntersection("@@Sheet1!A1", new UnaryNode(UnaryOperation.ImplicitIntersection, new SheetReferenceNode("Sheet1", a1)));
+
+        // The line breaks before the operator are a part of its token.
+        AssertIntersection("\n@Sheet1!A1", new SheetReferenceNode("Sheet1", a1));
+        AssertIntersection("\r\n@Sheet1!A1", new SheetReferenceNode("Sheet1", a1));
+
+        // Only an unquoted name can not start with the operator.
+        AssertFormula.SingleNodeParsed("'@Sheet1'!A1", new SheetReferenceNode("@Sheet1", a1));
+        AssertFormula.SingleNodeParsed("a@b!A1", new SheetReferenceNode("a@b", a1));
+
+        static void AssertIntersection(string formula, AstNode reference)
+        {
+            AssertFormula.SingleNodeParsed(formula, new UnaryNode(UnaryOperation.ImplicitIntersection, reference));
+        }
+    }
 }
