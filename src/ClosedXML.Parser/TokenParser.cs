@@ -148,10 +148,13 @@ internal static class TokenParser
         });
     }
 
-    internal static RowCol ExtractCellFunction(ReadOnlySpan<char> cellFunctionToken)
+    /// <summary>
+    /// Get the cell of a <see cref="Token.CELL_FUNCTION_LIST"/> token.
+    /// </summary>
+    internal static RowCol ExtractCellFunction(ReadOnlySpan<char> cellFunctionToken, bool isA1)
     {
         var i = 0;
-        return ReadA1Cell(cellFunctionToken, ref i);
+        return isA1 ? ReadA1Cell(cellFunctionToken, ref i) : ParseR1C1Reference(cellFunctionToken, ref i);
     }
 
     internal static ReadOnlySpan<char> ExtractLocalFunctionName(ReadOnlySpan<char> functionNameWithBrace)

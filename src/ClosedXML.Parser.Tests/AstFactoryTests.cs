@@ -13,6 +13,9 @@ public class AstFactoryTests
 
     [Theory]
     [InlineData("A1:#REF!", 3, 8)]
+    [InlineData(" #N/A ", 1, 5)]
+    [InlineData("A1 \n #REF! B1", 5, 10)]
+    [InlineData("A1 #REF!B1 +1", 3, 10)]
     public void ErrorRange(string formula, int start, int end)
     {
         var result = new Result();
@@ -252,6 +255,17 @@ public class AstFactoryTests
         var result = new List<SymbolRange>();
         FormulaParser<object?, string, List<SymbolRange>>.CellFormulaA1("1+2+3+4", result, new BinaryOperationVisitor());
         Assert.Equal(new[] { new SymbolRange(0, 3), new SymbolRange(0, 5), new SymbolRange(0, 7) }, result);
+    }
+
+    [Theory]
+    [Trait("Issue", "58")]
+    [InlineData(" #REF!+1", 1, 8)]
+    [InlineData("A1 #REF! ", 0, 8)]
+    public void Range_of_operation_with_error_does_not_include_whitespaces_around_operation(string formula, int start, int end)
+    {
+        var result = new List<SymbolRange>();
+        FormulaParser<object?, string, List<SymbolRange>>.CellFormulaA1(formula, result, new BinaryOperationVisitor());
+        Assert.Equal(new[] { new SymbolRange(start, end) }, result);
     }
 
     [Fact]

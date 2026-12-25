@@ -17,6 +17,49 @@ public class ConstantRuleTests
     }
 
     [Theory]
+    [Trait("Issue", "58")]
+    [InlineData("#DIV/0!")]
+    [InlineData("#N/A")]
+    [InlineData("#NAME?")]
+    [InlineData("#NULL!")]
+    [InlineData("#NUM!")]
+    [InlineData("#VALUE!")]
+    [InlineData("#GETTING_DATA")]
+    [InlineData("#REF!")]
+    public void Error_can_be_after_space_at_start_of_formula(string error)
+    {
+        AssertFormula.SingleNodeParsed(" " + error, new ValueNode("Error", error));
+        AssertFormula.SingleNodeParsed(" \n " + error.ToLowerInvariant() + " ", new ValueNode("Error", error));
+    }
+
+    [Theory]
+    [Trait("Issue", "58")]
+    [InlineData("( #N/A)")]
+    [InlineData("1+ #N/A")]
+    [InlineData("- #N/A")]
+    [InlineData("@ #N/A")]
+    [InlineData("F( #N/A)")]
+    [InlineData("F(1, #N/A)")]
+    [InlineData("{ #N/A}")]
+    [InlineData("{1; #N/A}")]
+    public void Space_before_error_has_no_meaning_after_operator_brace_and_separator(string formula)
+    {
+        var formulaWithoutSpace = formula.Replace(" ", string.Empty);
+        var expectedNode = FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaA1(formulaWithoutSpace, new Ctx(), new F());
+
+        AssertFormula.SingleNodeParsed(formula, expectedNode);
+        AssertFormula.SingleNodeParsed(formula.Replace(' ', '\n'), expectedNode);
+    }
+
+    [Fact]
+    [Trait("Issue", "58")]
+    public void Error_after_space_is_operand_of_intersection_only_if_it_is_reference()
+    {
+        // The grammar has only references as operands of the intersection operator.
+        AssertFormula.CheckParsingErrorContains("A1 #N/A", "Unexpected token NONREF_ERRORS");
+    }
+
+    [Theory]
     [InlineData("TRUE", true)]
     [InlineData("FALSE", false)]
     public void LogicalConstant(string formula, bool value)

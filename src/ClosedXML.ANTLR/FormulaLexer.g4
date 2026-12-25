@@ -137,6 +137,13 @@ CLOSE_CURLY: WHITESPACES '}' WHITESPACES;
 COMMA : WHITESPACES ',' WHITESPACES;
 SPACE: WHITESPACES ' ' WHITESPACES;
 INTERSECT: WHITESPACES '@' WHITESPACES;
+
+/*
+ * The token includes the whitespaces before the `#`, so it is the longest token at the start of ` #N/A` and
+ * ` #REF!`. The C# lexer reads the whitespaces as a SPACE token, if:
+ * - One of the whitespaces is a space.
+ * - The text at the `#` is a REF_CONSTANT or a NONREF_ERRORS.
+ */
 SPILL: WHITESPACES '#' WHITESPACES;
 fragment OPEN_SQUARE: WHITESPACES '[' WHITESPACES;
 fragment CLOSE_SQUARE: WHITESPACES ']' WHITESPACES;

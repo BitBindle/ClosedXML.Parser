@@ -59,6 +59,21 @@ public class RolexLexerTokenListTests
     }
 
     [Theory]
+    [Trait("Issue", "58")]
+    [InlineData(" #N/A", Token.SPACE, Token.NONREF_ERRORS)]
+    [InlineData(" \n#REF!", Token.SPACE, Token.REF_CONSTANT)]
+    [InlineData("name #REF!", Token.NAME, Token.SPACE, Token.REF_CONSTANT)]
+    [InlineData("name #", Token.NAME, Token.SPILL)]
+    [InlineData("name # #N/A", Token.NAME, Token.SPILL, Token.NONREF_ERRORS)]
+    [InlineData("name #N", Token.NAME, Token.SPILL, Token.NAME)]
+    [InlineData("name\n#REF!", Token.NAME, Token.SPILL, Token.SINGLE_SHEET_PREFIX)]
+    public void Space_before_error_is_separate_token(string formula, params int[] expectedSymbols)
+    {
+        Assert.Equal(expectedSymbols.Append(Token.EofSymbolId), RolexLexer.GetTokensA1(formula).Select(x => x.SymbolId));
+        Assert.Equal(expectedSymbols.Append(Token.EofSymbolId), RolexLexer.GetTokensR1C1(formula).Select(x => x.SymbolId));
+    }
+
+    [Theory]
     [Trait("Issue", "22")]
     [InlineData("", 1, Token.EofSymbolId)]
     [InlineData("1+2", 4, Token.EofSymbolId)]

@@ -177,7 +177,7 @@ public class RefIntersectionExpressionRuleTests
                     a1)
             };
 
-            // The lexer splits ` #REF!` into a SPILL token and a SINGLE_SHEET_PREFIX token.
+            // The spill operator can also include the space before the error.
             yield return new object[]
             {
                 "A1:C3 #REF!",
@@ -197,6 +197,19 @@ public class RefIntersectionExpressionRuleTests
             {
                 "A1 #REF!A1:C3",
                 new BinaryNode(BinaryOperation.Intersection, a1, refError)
+            };
+
+            yield return new object[]
+            {
+                "A1 # #REF!",
+                new BinaryNode(BinaryOperation.Intersection, new UnaryNode(UnaryOperation.SpillRange, a1), refError)
+            };
+
+            // A `#` that is not the start of an error is a spill operator, also after a space.
+            yield return new object[]
+            {
+                "A1 # B1",
+                new BinaryNode(BinaryOperation.Intersection, new UnaryNode(UnaryOperation.SpillRange, a1), b1)
             };
 
             // A spill operator without a space before it stays a spill operator.
