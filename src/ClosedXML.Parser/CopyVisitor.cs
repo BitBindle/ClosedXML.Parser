@@ -488,9 +488,10 @@ public class CopyVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, Mod
             if (area == StructuredReferenceArea.None)
             {
                 // One column, no keyword
-                var columnSb = new StringBuilder(firstColumn.Length + 2).Append('[');
+                var hasInnerBrackets = NameUtils.NeedsInnerBrackets(firstColumn);
+                var columnSb = new StringBuilder(firstColumn.Length + (hasInnerBrackets ? 4 : 2)).Append(hasInnerBrackets ? "[[" : "[");
                 return NameUtils.AppendEscapedColumnName(columnSb, firstColumn)
-                    .Append(']')
+                    .Append(hasInnerBrackets ? "]]" : "]")
                     .ToString();
             }
 

@@ -712,9 +712,9 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     Consume();
                     if (_la == Token.INTRA_TABLE_REFERENCE)
                     {
-                        TokenParser.ParseIntraTableReference(GetCurrentToken(), out var specifics, out var firstColumn, out var lastColumn);
+                        ParseIntraTableReference(GetCurrentToken(), out var specifics, out var firstColumn, out var lastColumn);
                         Consume();
-                        var range = new SymbolRange(start, _tokenSource.StartIndex);
+                        var range = GetStructureReferenceRange(start);
                         return _factory.StructureReference(_context, range, localName, specifics, firstColumn, lastColumn.IsEmpty ? firstColumn : lastColumn);
                     }
 
@@ -754,9 +754,9 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     Match(Token.NAME);
                     if (_la == Token.INTRA_TABLE_REFERENCE)
                     {
-                        TokenParser.ParseIntraTableReference(GetCurrentToken(), out var specifics, out var firstColumn, out var lastColumn);
+                        ParseIntraTableReference(GetCurrentToken(), out var specifics, out var firstColumn, out var lastColumn);
                         Consume();
-                        var range = new SymbolRange(start, _tokenSource.StartIndex);
+                        var range = GetStructureReferenceRange(start);
                         return _factory.ExternalStructureReference(_context, range, bookPrefix, externalName, specifics, firstColumn, lastColumn.IsEmpty ? firstColumn : lastColumn);
                     }
 
@@ -782,9 +782,9 @@ public class FormulaParser<TScalarValue, TNode, TContext>
 
                     if (_la == Token.REF_CONSTANT)
                     {
-                        var error = GetCurrentToken(); // Sheet1!#REF! is a valid
+                        // Sheet1!#REF! is valid.
                         Consume();
-                        return _factory.ErrorNode(_context, new SymbolRange(start, _tokenSource.StartIndex), error);
+                        return _factory.ErrorNode(_context, new SymbolRange(start, _tokenSource.StartIndex), REF_ERROR.AsSpan());
                     }
 
                     // name_reference
@@ -801,9 +801,9 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                 {
                     var start = _tokenSource.StartIndex;
                     var localTableReference = GetCurrentToken();
-                    TokenParser.ParseIntraTableReference(localTableReference, out var specifics, out var firstColumn, out var lastColumn);
+                    ParseIntraTableReference(localTableReference, out var specifics, out var firstColumn, out var lastColumn);
                     Consume();
-                    var range = new SymbolRange(start, _tokenSource.StartIndex);
+                    var range = GetStructureReferenceRange(start);
                     return _factory.StructureReference(_context, range, specifics, firstColumn, lastColumn.IsEmpty ? firstColumn : lastColumn);
                 }
         }
@@ -1201,6 +1201,31 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     /// e.g. in <c>IF(TRUE,A1:A3) (A2:A5)</c>.
     /// </summary>
     private bool IsLambdaCall() => _la == Token.OPEN_BRACE && !HasSpaceBeforeCurrentToken();
+
+    private void ParseIntraTableReference(ReadOnlySpan<char> token, out StructuredReferenceArea area, out ReadOnlySpan<char> firstColumn, out ReadOnlySpan<char> lastColumn)
+    {
+        if (!TokenParser.TryParseIntraTableReference(token, out area, out firstColumn, out lastColumn))
+            throw Error($"The text `{token}` is not a structured reference.");
+    }
+
+    /// <summary>
+    /// Get the range of the structured reference from <paramref name="start"/> to the current token.
+    /// </summary>
+    /// <remarks>
+    /// The INTRA_TABLE_REFERENCE token includes the whitespaces around the brackets. They are not a
+    /// part of the node, because a space can be the text of the intersection operator.
+    /// </remarks>
+    private SymbolRange GetStructureReferenceRange(int start)
+    {
+        var end = _tokenSource.StartIndex;
+        while (IsWhitespace(_input[end - 1]))
+            end--;
+
+        while (IsWhitespace(_input[start]))
+            start++;
+
+        return new SymbolRange(start, end);
+    }
 
     private Exception UnexpectedTokenError(params int[] expectedToken)
     {

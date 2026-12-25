@@ -21,6 +21,24 @@ public class AntlrCompatibilityTests
             Assert.Equal(antlrTokens, rolexTokens);
         }
     }
+
+    [Fact]
+    [Trait("Issue", "53")]
+    public void Produce_same_tokens_for_short_texts_with_sheet_names()
+    {
+        const string characters = "@\nA;:!";
+        const int maxLength = 6;
+
+        var texts = new List<string> { "" };
+        for (var i = 0; i < texts.Count; ++i)
+        {
+            var text = texts[i];
+            if (text.Length < maxLength)
+                texts.AddRange(characters.Select(c => text + c));
+
+            Assert.Equal(AssertFormula.GetAntlrTokens(text), RolexLexer.GetTokensA1(text));
+        }
+    }
 }
 
 

@@ -200,10 +200,11 @@ public static class NameUtils
 
     /// <summary>
     /// Can a formula contain the text as a sheet name without quotes? The rule is the
-    /// <c>SHEET_NAME_CHARACTER</c> fragment of the lexer grammar: tab, LF, CR, <c>"</c>,
+    /// <c>SHEET_NAME</c> fragment of the lexer grammar. The valid characters are tab, LF, CR, <c>"</c>,
     /// <c>$</c>, <c>.</c>, ASCII digits, <c>;</c>, <c>@</c>, ASCII letters, <c>_</c>, <c>`</c>,
     /// <c>|</c> and each code point from <c>~</c>. An unpaired surrogate, U+FFFE and U+FFFF are
-    /// not valid.
+    /// not valid. The first character after the line breaks is not <c>@</c>, because that is an
+    /// operator.
     /// </summary>
     /// <remarks>
     /// The method does not check the length, because the parser does not check it. A name such
@@ -213,6 +214,9 @@ public static class NameUtils
     internal static bool IsUnquotedSheetName(ReadOnlySpan<char> text)
     {
         if (text.IsEmpty)
+            return false;
+
+        if (text.TrimStart("\r\n".AsSpan()) is ['@', ..])
             return false;
 
         for (var i = 0; i < text.Length; ++i)
@@ -318,6 +322,17 @@ public static class NameUtils
         }
 
         return sb.Append(column);
+    }
+
+    /// <summary>
+    /// Does the column name of a structured reference need its own brackets, for example
+    /// <c>Table[[A:B]]</c>? Without them, a colon makes a range of columns, and the outer spaces are
+    /// not a part of the name.
+    /// </summary>
+    /// <param name="column">The column name, unescaped and not empty.</param>
+    internal static bool NeedsInnerBrackets(ReadOnlySpan<char> column)
+    {
+        return column[0] == ' ' || column[^1] == ' ' || column.Contains(':');
     }
 
     internal static StringBuilder EscapeName(StringBuilder sb, ReadOnlySpan<char> sheet)

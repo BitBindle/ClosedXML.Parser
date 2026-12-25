@@ -191,27 +191,34 @@ fragment WORKBOOK_INDEX
         : '[' WHOLE_NUMBER_PART ']'
         ;
 
+// The original permits a `@` at the start. But Excel quotes such a name, because `@` is the
+// implicit intersection operator, e.g. `@Sheet1!A1`. The operator token can start with line breaks.
 fragment SHEET_NAME
-        : SHEET_NAME_CHARACTERS
+        : SHEET_NAME_LINE_BREAK* SHEET_NAME_START_CHARACTER SHEET_NAME_CHARACTER*
+        | SHEET_NAME_LINE_BREAK+
         ;
 
-fragment SHEET_NAME_CHARACTERS
-        : SHEET_NAME_CHARACTER+
+fragment SHEET_NAME_LINE_BREAK
+        : '\u000A'
+        | '\u000D'
+        ;
+
+fragment SHEET_NAME_CHARACTER
+        : SHEET_NAME_START_CHARACTER
+        | SHEET_NAME_LINE_BREAK
+        | '\u0040'             // @
         ;
 
 // The original didn't specify that  various chars, like '!', '(', ')', '{', '}', '#' should
 // not be part of sheet name => chars were removed from the fragment.
 // Original comment: Must not be operator, ', [, ], \, or ?
-fragment SHEET_NAME_CHARACTER
+fragment SHEET_NAME_START_CHARACTER
         : '\u0009'
-        | '\u000A'
-        | '\u000D'
         | '\u0022' .. '\u0022' // 0020 [space] 0021 ! 0023 # 0025 % 0026 & 0027 ' 0028 ( 0029 ) 002A * 002B + 002C , 002D -
         | '\u0024'
         | '\u002E'             // 002F /
         | '\u0030' .. '\u0039' // 003A :
-        | '\u003B'             // 003C < 003D = 003E > 003F ?
-        | '\u0040'
+        | '\u003B'             // 003C < 003D = 003E > 003F ? 0040 @
         | '\u0041' .. '\u005A' // 005B [ 005C \ 005D ] 005E ^
         | '\u005F' .. '\u007A' // 007B {
         | '\u007C'             // 007D }

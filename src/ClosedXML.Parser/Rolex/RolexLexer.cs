@@ -219,8 +219,8 @@ internal class RolexLexer
     /// A part of the formula that a scan read in one DFA state, and after which the scan found no
     /// token. The DFA is deterministic, thus each later scan that comes into the same state in this
     /// part also finds no token. Without this record, the lexer time is quadratic for some formulas.
-    /// For example, <c>@</c> is a token and also a character of a sheet name. Thus for each <c>@</c>
-    /// in <c>@@@@A1</c>, the scan looks for the <c>!</c> after a sheet name until the end of the text.
+    /// For example, <c>;</c> is a token and also a character of a sheet name. Thus for each <c>;</c>
+    /// in <c>;;;;A1</c>, the scan looks for the <c>!</c> after a sheet name until the end of the text.
     /// </summary>
     /// <param name="State">The DFA state. The state is not an accept state.</param>
     /// <param name="StartIndex">The index at which the DFA came into the state.</param>

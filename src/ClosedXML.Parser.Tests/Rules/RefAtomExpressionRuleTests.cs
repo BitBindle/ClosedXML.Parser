@@ -24,6 +24,19 @@ public class RefAtomExpressionRuleTests
         VerifyNode(refError, new ValueNode("Error", "#REF!"));
     }
 
+    [Theory]
+    [Trait("Issue", "53")]
+    [InlineData("#ref!")]
+    [InlineData("#Ref!A1")]
+    [InlineData("!#ref!")]
+    [InlineData("Other!#ref!")]
+    [InlineData("'Other sheet'!  #Ref!")]
+    [InlineData("[1]Other!#ref!")]
+    public void Ref_error_has_upper_case_text(string refError)
+    {
+        VerifyNode(refError, new ValueNode("Error", "#REF!"));
+    }
+
     [Fact]
     public void Nested_ref_expression()
     {

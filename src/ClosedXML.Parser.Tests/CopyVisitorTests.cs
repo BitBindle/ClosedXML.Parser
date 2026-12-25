@@ -81,6 +81,118 @@ public class CopyVisitorTests
     }
 
     [Theory]
+    [Trait("Issue", "52")]
+    [InlineData("T[[x:y]]", "T[[x:y]]")]
+    [InlineData("T[[:]]", "T[[:]]")]
+    [InlineData("T[A:]", "T[[A:]]")]
+    [InlineData("T[[ x]]", "T[[ x]]")]
+    [InlineData("T[[x ]]", "T[[x ]]")]
+    [InlineData("[[ '#x ]]", "[[ '#x ]]")]
+    [InlineData("T[[\n]]", "T[\n]")]
+    [InlineData("T[[\r \n]]", "T[\r \n]")]
+    [InlineData("[4]!T[[x:y]]", "[4]!T[[x:y]]")]
+    [InlineData("T[[#Data],[ x:y]]", "T[[#Data],[ x:y]]")]
+    [InlineData("T[[x:y]:[ z]]", "T[[x:y]:[ z]]")]
+    // The other names do not need the inner brackets.
+    [InlineData("T[[x]]", "T[x]")]
+    [InlineData("T[[a, b.c]]", "T[a, b.c]")]
+    [InlineData("T[[\nx\n]]", "T[\nx\n]")]
+    [InlineData("T[ x ]", "T[x]")]
+    [InlineData("T[]", "T[]")]
+    public void Column_has_inner_brackets_if_the_parser_needs_them(string formula, string expected)
+    {
+        AssertChangesA1(formula, new RefModVisitor(), expected);
+        AssertChangesA1(formula, new CopyVisitor(), expected);
+        Assert.Equal(expected, FormulaConverter.ToR1C1(formula, 1, 1));
+        Assert.Equal(expected, FormulaConverter.ToA1(formula, 1, 1));
+        Assert.Equal(expected, FormulaConverter.ToA1(expected, 1, 1));
+    }
+
+    [Theory]
+    [Trait("Issue", "53")]
+    [InlineData("T[A] T[B]", "T[A] T[B]")]
+    [InlineData("SUM(T[a] T[#Data])", "SUM(T[a] T[#Data])")]
+    [InlineData("[A]  [B]", "[A]  [B]")]
+    [InlineData("T[[A]] C1", "T[A] C1")]
+    [InlineData("C1 [ [A] ]", "C1 [A]")]
+    [InlineData("T[A:B]\n [[#Data],[A]]", "T[[A]:[B]]\n [[#Data],[A]]")]
+    [InlineData("[4]!T[A] ([B] )", "[4]!T[A] ([B] )")]
+    [InlineData("SUM( [A] , T[B] : T[C] )", "SUM( [A] , T[B] : T[C] )")]
+    public void Whitespaces_around_a_structured_reference_stay(string formula, string expected)
+    {
+        // A space can be the intersection operator.
+        AssertChangesA1(formula, new CopyVisitor(), expected);
+        AssertChangesA1(expected, new CopyVisitor(), expected);
+    }
+
+    [Fact]
+    [Trait("Issue", "53")]
+    public void Space_between_changed_operands_stays()
+    {
+        // A space between two references is the intersection operator.
+        var operands = new Dictionary<string, string>
+        {
+            { "A1", "D4" },
+            { "A1:B2", "A1:B2" },
+            { "A1#", "D4#" },
+            { "(A1)", "(D4)" },
+            { "( A1 )", "( D4 )" },
+            { "1:2", "1:2" },
+            { "INDEX(A1,1)", "INDEX(D4,1)" },
+            { "INDEX( A1 , 1 )", "INDEX( D4 , 1 )" },
+            { "Sheet1!A1", "New!D4" },
+            { "Sheet1!A1:B2", "New!A1:B2" },
+            { "Sheet1:Sheet2!A1", "New:Sheet2!D4" },
+            { "[1]Sheet1!A1", "[1]Sheet1!D4" },
+            { "[1]Sheet1:Sheet2!A1", "[1]Sheet1:Sheet2!D4" },
+            { "!A1", "!D4" },
+            { "#REF!", "#REF!" },
+            { "#REF!A1", "#REF!" },
+            { "!#REF!", "!#REF!" },
+            { "Sheet1!#REF!", "New!#REF!" },
+            { "Deleted!A1", "#REF!" },
+            { "name", "name" },
+            { "Sheet1!name", "New!name" },
+            { "[1]!name", "[1]!name" },
+            { "[1]Sheet1!name", "[1]Sheet1!name" },
+            { "T[a]", "NewT[a]" },
+            { "T[[a]:[b]]", "NewT[[a]:[b]]" },
+            { "[a]", "[a]" },
+            { "[1]!T[a]", "[1]!T[a]" },
+        };
+
+        var wrong = new List<string>();
+        foreach (var (left, newLeft) in operands)
+        {
+            foreach (var (right, newRight) in operands)
+            {
+                // The lexer reads the text ` [1]` as a structured reference.
+                if (right.StartsWith("[1]"))
+                    continue;
+
+                // The parser reads the text `name [a]` as a column of a table.
+                if (left.EndsWith("name") && right == "[a]")
+                    continue;
+
+                foreach (var space in new[] { " ", "  ", " \n " })
+                {
+                    var formula = left + space + right;
+                    var expected = newLeft + space + newRight;
+                    var actual = Modify(formula, new ChangeAllVisitor());
+                    if (actual != expected)
+                        wrong.Add($"{formula} -> {actual}");
+
+                    actual = Modify(formula, new CopyVisitor());
+                    if (actual != formula)
+                        wrong.Add($"Copy {formula} -> {actual}");
+                }
+            }
+        }
+
+        Assert.Empty(wrong);
+    }
+
+    [Theory]
     [Trait("Issue", "21")]
     [InlineData("[4]!SomeTable[Column]")]
     [InlineData("[4]!SomeTable[[#Data],[Col]]")]
@@ -188,9 +300,31 @@ public class CopyVisitorTests
 
     private static void AssertChangesA1(string formula, IAstFactory<TransformedSymbol, TransformedSymbol, ModContext> visitor, string expected)
     {
+        Assert.Equal(expected, Modify(formula, visitor));
+    }
+
+    private static string Modify(string formula, IAstFactory<TransformedSymbol, TransformedSymbol, ModContext> visitor)
+    {
         var ctx = new ModContext(formula, "Sheet", 1, 1, isA1: true);
-        var modifiedFormula = FormulaParser<TransformedSymbol, TransformedSymbol, ModContext>.CellFormulaA1(formula, ctx, visitor);
-        Assert.Equal(expected, modifiedFormula.ToString());
+        return FormulaParser<TransformedSymbol, TransformedSymbol, ModContext>.CellFormulaA1(formula, ctx, visitor).ToString();
+    }
+
+    private sealed class ChangeAllVisitor : RefModVisitor
+    {
+        internal override ReferenceArea? ModifyRef(ModContext ctx, ReferenceArea reference)
+        {
+            return reference.GetDisplayStringA1() == "A1" ? ReferenceParser.ParseA1("D4") : reference;
+        }
+
+        protected override ReadOnlySpan<char> ModifySheet(ModContext ctx, ReadOnlySpan<char> sheetName)
+        {
+            return sheetName switch { "Sheet1" => "New", "Deleted" => default, _ => sheetName };
+        }
+
+        protected override ReadOnlySpan<char> ModifyTable(ModContext ctx, ReadOnlySpan<char> table)
+        {
+            return table is "T" ? "NewT" : table;
+        }
     }
 
     private sealed class MoveA1Visitor : RefModVisitor

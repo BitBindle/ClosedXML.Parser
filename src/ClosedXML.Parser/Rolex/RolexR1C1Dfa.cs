@@ -95,7 +95,7 @@ namespace ClosedXML.Parser.Rolex {
                                         62}, 22),
                             new DfaTransitionEntry(new int[] {
                                         64,
-                                        64}, 94),
+                                        64}, 25),
                             new DfaTransitionEntry(new int[] {
                                         65,
                                         66,
@@ -303,7 +303,7 @@ namespace ClosedXML.Parser.Rolex {
                                         62}, 22),
                             new DfaTransitionEntry(new int[] {
                                         64,
-                                        64}, 94),
+                                        64}, 25),
                             new DfaTransitionEntry(new int[] {
                                         91,
                                         91}, 26),
@@ -1540,7 +1540,7 @@ namespace ClosedXML.Parser.Rolex {
                                         57,
                                         59,
                                         59,
-                                        64,
+                                        65,
                                         90,
                                         95,
                                         122,
@@ -1551,18 +1551,15 @@ namespace ClosedXML.Parser.Rolex {
                                         57344,
                                         65533,
                                         65536,
-                                        1114111}, 1),
+                                        1114111}, 462),
                             new DfaTransitionEntry(new int[] {
                                         10,
                                         10,
                                         13,
                                         13}, 94),
                             new DfaTransitionEntry(new int[] {
-                                        32,
-                                        32}, 25),
-                            new DfaTransitionEntry(new int[] {
                                         33,
-                                        33}, 2)}, 26),
+                                        33}, 275)}, -1),
                 new DfaEntry(new DfaTransitionEntry[] {
                             new DfaTransitionEntry(new int[] {
                                         35,
@@ -8066,7 +8063,7 @@ namespace ClosedXML.Parser.Rolex {
                                         57,
                                         59,
                                         59,
-                                        64,
+                                        65,
                                         90,
                                         95,
                                         122,
@@ -8126,9 +8123,7 @@ namespace ClosedXML.Parser.Rolex {
                 new DfaEntry(new DfaTransitionEntry[] {
                             new DfaTransitionEntry(new int[] {
                                         9,
-                                        10,
-                                        13,
-                                        13,
+                                        9,
                                         34,
                                         34,
                                         36,
@@ -8139,7 +8134,7 @@ namespace ClosedXML.Parser.Rolex {
                                         57,
                                         59,
                                         59,
-                                        64,
+                                        65,
                                         90,
                                         95,
                                         122,
@@ -8150,7 +8145,12 @@ namespace ClosedXML.Parser.Rolex {
                                         57344,
                                         65533,
                                         65536,
-                                        1114111}, 462)}, -1),
+                                        1114111}, 462),
+                            new DfaTransitionEntry(new int[] {
+                                        10,
+                                        10,
+                                        13,
+                                        13}, 94)}, -1),
                 new DfaEntry(new DfaTransitionEntry[] {
                             new DfaTransitionEntry(new int[] {
                                         9,
@@ -8196,7 +8196,7 @@ namespace ClosedXML.Parser.Rolex {
                                         57,
                                         59,
                                         59,
-                                        64,
+                                        65,
                                         90,
                                         95,
                                         122,

@@ -17,7 +17,7 @@ internal static class StructuredReferenceText
     public static StringBuilder AppendIntraTableReference(StringBuilder sb, StructuredReferenceArea area, string? firstColumn, string? lastColumn)
     {
         var isOneColumn = firstColumn is not null && (lastColumn is null || lastColumn == firstColumn);
-        if (area == StructuredReferenceArea.None && isOneColumn)
+        if (area == StructuredReferenceArea.None && isOneColumn && !NeedsInnerBrackets(firstColumn!))
             return sb.Append('[').Append(EscapeColumn(firstColumn!)).Append(']');
 
         // One keyword without a column has no outer brackets, for example Table[#Totals].
@@ -44,6 +44,11 @@ internal static class StructuredReferenceText
         sb.Append(string.Join(",", list));
         return sb.Append(']');
     }
+
+    /// <summary>
+    /// Without inner brackets, a colon makes a range of columns, and the outer spaces are not a part of the name.
+    /// </summary>
+    private static bool NeedsInnerBrackets(string column) => column.StartsWith(' ') || column.EndsWith(' ') || column.Contains(':');
 
     /// <summary>
     /// Put a tick before each <c>'</c>, <c>[</c>, <c>]</c> and <c>#</c> of a column name.

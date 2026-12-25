@@ -180,6 +180,14 @@ public class IdentCharacterTests
         Assert.False(NameUtils.IsUnquotedSheetName("a\uD800b"));
         Assert.False(NameUtils.IsUnquotedSheetName("\uDC00")); // Unpaired low surrogate
         Assert.True(NameUtils.IsUnquotedSheetName("\uD83D\uDE00"));
+
+        // The operator `@` can not start a sheet name.
+        Assert.True(NameUtils.IsUnquotedSheetName("a@"));
+        Assert.True(NameUtils.IsUnquotedSheetName("\na@"));
+        Assert.True(NameUtils.IsUnquotedSheetName("\r\n"));
+        Assert.False(NameUtils.IsUnquotedSheetName("@"));
+        Assert.False(NameUtils.IsUnquotedSheetName("@a"));
+        Assert.False(NameUtils.IsUnquotedSheetName("\r\n@a"));
     }
 
     private static AstNode Parse(string formula)
