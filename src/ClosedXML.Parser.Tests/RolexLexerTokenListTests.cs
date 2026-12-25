@@ -39,6 +39,26 @@ public class RolexLexerTokenListTests
     }
 
     [Theory]
+    [Trait("Issue", "54")]
+    [InlineData(" [1]Sheet1!A1", Token.SPACE, Token.SINGLE_SHEET_PREFIX, Token.A1_CELL)]
+    [InlineData("\n  [12]Sheet1:Sheet2!A1", Token.SPACE, Token.SHEET_RANGE_PREFIX, Token.A1_CELL)]
+    [InlineData(" [1]!name", Token.SPACE, Token.BOOK_PREFIX, Token.NAME)]
+    [InlineData(" [1] ", Token.INTRA_TABLE_REFERENCE)]
+    [InlineData(" [1a]", Token.INTRA_TABLE_REFERENCE)]
+    [InlineData(" [1]Sheet1", Token.INTRA_TABLE_REFERENCE, Token.NAME)]
+    [InlineData("\n[1]Sheet1!A1", Token.INTRA_TABLE_REFERENCE, Token.SINGLE_SHEET_PREFIX, Token.A1_CELL)]
+    public void Space_before_prefix_of_different_workbook_is_separate_token(string formula, params int[] expectedSymbols)
+    {
+        Assert.Equal(expectedSymbols.Append(Token.EofSymbolId), RolexLexer.GetTokensA1(formula).Select(x => x.SymbolId));
+        var r1c1Tokens = RolexLexer.GetTokensR1C1(formula.Replace("!A1", "!R1C1"));
+        Assert.Equal(expectedSymbols.Append(Token.EofSymbolId), r1c1Tokens.Select(x => x.SymbolId));
+
+        Span<Token> buffer = stackalloc Token[6];
+        var count = RolexLexer.GetTokensA1(formula, buffer);
+        Assert.Equal(RolexLexer.GetTokensA1(formula), buffer[..count].ToArray());
+    }
+
+    [Theory]
     [Trait("Issue", "22")]
     [InlineData("", 1, Token.EofSymbolId)]
     [InlineData("1+2", 4, Token.EofSymbolId)]

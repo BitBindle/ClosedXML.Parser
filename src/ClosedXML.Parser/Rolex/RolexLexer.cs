@@ -116,6 +116,37 @@ internal class RolexLexer
     }
 
     /// <summary>
+    /// Get the token that starts at <paramref name="startIdx"/>. It is the longest token, except for
+    /// a space before a reference to a different workbook.
+    /// </summary>
+    /// <remarks>
+    /// The INTRA_TABLE_REFERENCE token includes the whitespaces before the bracket. Thus the longest
+    /// token of <c> [1]Sheet1!A1</c> is <c> [1]</c>, a column with the name <c>1</c>. But the prefix
+    /// of a different workbook starts at the bracket, and the space is the intersection operator or
+    /// is at the start of the formula. No formula has a sheet name or a <c>!</c> directly after a
+    /// structured reference, so the text has only one meaning.
+    /// A sheet name can start with a line break. But <c> [1]\n:Sheet1!A1</c> is a range that starts with
+    /// a column, so a token with a whitespace after the bracket does not change.
+    /// </remarks>
+    private static (int SymbolId, int Length) GetToken(ReadOnlySpan<char> input, int startIdx, DfaEntry[] dfaTable, ref FailedLoop failedLoop)
+    {
+        var token = GetLongestToken(input, startIdx, dfaTable, ref failedLoop);
+        if (token.SymbolId != Token.INTRA_TABLE_REFERENCE || input[startIdx] == '[' || input[startIdx + token.Length - 1] != ']')
+            return token;
+
+        // The index of a workbook has only digits. The token has at least one char after the bracket.
+        // The whitespaces are a SPACE token only if one of them is a space.
+        var spaceLength = input[startIdx..].IndexOf('[');
+        if (!char.IsAsciiDigit(input[startIdx + spaceLength + 1]) || !input.Slice(startIdx, spaceLength).Contains(' '))
+            return token;
+
+        var (nextSymbolId, _) = GetLongestToken(input, startIdx + spaceLength, dfaTable, ref failedLoop);
+        return nextSymbolId is Token.BOOK_PREFIX or Token.SINGLE_SHEET_PREFIX or Token.SHEET_RANGE_PREFIX
+            ? (Token.SPACE, spaceLength)
+            : token;
+    }
+
+    /// <summary>
     /// Get the longest token that starts at <paramref name="startIdx"/>.
     /// </summary>
     /// <param name="input">Formula to parse.</param>
@@ -124,7 +155,7 @@ internal class RolexLexer
     /// <param name="failedLoop">
     /// The last failed loop of the previous tokens of the same formula. The method updates it.
     /// </param>
-    private static (int SymbolId, int Length) GetToken(ReadOnlySpan<char> input, int startIdx, DfaEntry[] dfaTable, ref FailedLoop failedLoop)
+    private static (int SymbolId, int Length) GetLongestToken(ReadOnlySpan<char> input, int startIdx, DfaEntry[] dfaTable, ref FailedLoop failedLoop)
     {
         int dfaState = 0;
 

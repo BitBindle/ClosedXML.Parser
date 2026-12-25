@@ -213,7 +213,7 @@ public class FormulaConverterToR1C1Tests
     }
 
     [Theory]
-    [InlineData(" some_name + other_name", 1, 1, "some_name + other_name")]
+    [InlineData(" some_name + other_name", 1, 1, " some_name + other_name")]
     public void Name(string a1, int row, int col, string r1c1)
     {
         Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, row, col));
@@ -254,6 +254,9 @@ public class FormulaConverterToR1C1Tests
     [InlineData("@[1]Sheet1!D8", 2, 5, "@[1]Sheet1!R[6]C[-1]")]
     [InlineData("@Sheet1!name", 2, 5, "@Sheet1!name")]
     [InlineData("\n@Sheet1!$D$8:E9", 2, 5, "\n@Sheet1!R8C4:R[7]C")]
+    [InlineData(" @ SUM(D8)", 2, 5, " @ SUM(R[6]C[-1])")]
+    [InlineData("@{1,2}", 2, 5, "@{1,2}")]
+    [InlineData("@(D8+1)%", 2, 5, "@(R[6]C[-1]+1)%")]
     public void Unary(string a1, int row, int col, string r1c1)
     {
         Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, row, col));
@@ -268,6 +271,35 @@ public class FormulaConverterToR1C1Tests
     public void Binary(string a1, int row, int col, string r1c1)
     {
         Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, row, col));
+    }
+
+    [Theory]
+    [Trait("Issue", "54")]
+    [Trait("Issue", "55")]
+    [InlineData("E2:@D8", 2, 5, "RC:@R[6]C[-1]")]
+    [InlineData("E2 : @ $D$8 E2,E2", 2, 5, "RC : @ R8C4 RC,RC")]
+    [InlineData("E2  @D8:name", 2, 5, "RC  @R[6]C[-1]:name")]
+    [InlineData(" [1]Sheet1!D8", 2, 5, " [1]Sheet1!R[6]C[-1]")]
+    [InlineData("E2  [1]Sheet1!D8 ", 2, 5, "RC  [1]Sheet1!R[6]C[-1] ")]
+    [InlineData("E2 [1]!name", 2, 5, "RC [1]!name")]
+    [InlineData("T [1]!name+T[1]", 2, 5, "T [1]!name+T[1]")]
+    public void Reference_operators(string a1, int row, int col, string r1c1)
+    {
+        Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, row, col));
+        Assert.Equal(a1, FormulaConverter.ToA1(r1c1, row, col));
+    }
+
+    [Theory]
+    [Trait("Issue", "54")]
+    [InlineData(" A1", " RC")]
+    [InlineData(" \n 1+A1 ", " \n 1+RC ")]
+    [InlineData(" T[a]", " T[a]")]
+    [InlineData(" [a]", " [a]")]
+    [InlineData(" (A1)", " (RC)")]
+    public void Whitespace_at_start_stays_same(string a1, string r1c1)
+    {
+        Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, 1, 1));
+        Assert.Equal(a1, FormulaConverter.ToA1(r1c1, 1, 1));
     }
 
     [Theory]

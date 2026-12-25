@@ -333,6 +333,23 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     return kind == ExpressionKind.FunctionCall ? LambdaCalls(start, nestedNode) : nestedNode;
                 }
 
+            // INTERSECT atom_expression
+            case Token.INTERSECT:
+                {
+                    var start = _tokenSource.StartIndex;
+                    Consume();
+                    EnsureStack();
+
+                    // The operator has a higher priority than the union, so a reference operand has no union.
+                    var operand = AtomExpression(true, out kind);
+                    var node = _factory.Unary(_context, new SymbolRange(start, _tokenSource.StartIndex), UnaryOperation.ImplicitIntersection, operand);
+                    if (kind == ExpressionKind.Reference)
+                        return skipRangeUnion ? node : RefUnion(start, node);
+
+                    kind = ExpressionKind.Value;
+                    return node;
+                }
+
             // function_call
             case Token.CELL_FUNCTION_LIST:
                 {
@@ -399,7 +416,16 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     private TNode RefExpression(bool replaceFirstAtom = false, TNode? refAtom = default)
     {
         var start = GetStart(replaceFirstAtom);
-        var leftNode = RefImplicitExpression(replaceFirstAtom, refAtom);
+        return RefUnion(start, RefImplicitExpression(replaceFirstAtom, refAtom));
+    }
+
+    /// <summary>
+    /// Parse the other operands of a <c>ref_expression</c> after its first operand.
+    /// </summary>
+    /// <param name="start">Index of the first char of the first operand in the formula.</param>
+    /// <param name="leftNode">Node of the first operand.</param>
+    private TNode RefUnion(int start, TNode leftNode)
+    {
         while (_la == Token.COMMA)
         {
             Consume();
@@ -418,6 +444,10 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     ///        ;
     /// </code>
     /// </summary>
+    /// <remarks>
+    /// The operands of the operator are only references. <see cref="AtomExpression"/> also reads the
+    /// operator before a constant and before a function call.
+    /// </remarks>
     private TNode RefImplicitExpression(bool replaceFirstAtom = false, TNode? refAtom = default)
     {
         var start = GetStart(replaceFirstAtom);
@@ -445,7 +475,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
             if (_la == Token.SPACE)
                 Consume();
 
-            var rightNode = RefRangeExpression();
+            var rightNode = _la == Token.INTERSECT ? RefImplicitOperand() : RefRangeExpression();
             leftNode = _factory.BinaryNode(_context, new SymbolRange(start, _tokenSource.StartIndex), BinaryOperation.Intersection, leftNode, rightNode);
         }
 
@@ -453,12 +483,31 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     }
 
     /// <summary>
+    /// Parse the right operand of a range or an intersection that starts with the INTERSECT operator,
+    /// for example <c>@B2</c> in <c>A1:@B2</c>.
+    /// </summary>
+    /// <remarks>
+    /// The operator has a lower priority than a range and an intersection. Thus its operand is all
+    /// the text to the next union, for example <c>B2:C3 D4</c> in <c>A1:@B2:C3 D4</c>.
+    /// </remarks>
+    private TNode RefImplicitOperand()
+    {
+        // The whitespaces before the `@` can be the text of the intersection operator, thus they are
+        // not a part of the node.
+        var start = GetFirstSignificantIndex();
+        Consume();
+        EnsureStack();
+        var refNode = RefImplicitExpression();
+        return _factory.Unary(_context, new SymbolRange(start, _tokenSource.StartIndex), UnaryOperation.ImplicitIntersection, refNode);
+    }
+
+    /// <summary>
     /// Is the parser at the intersection operator (a space) after a reference operand?
     /// </summary>
     /// <remarks>
     /// The lexer gives a SPACE token only for a space that no other token takes. The tokens
-    /// OPEN_BRACE, CLOSE_BRACE, SPILL, SINGLE_SHEET_PREFIX and INTRA_TABLE_REFERENCE can include
-    /// the whitespaces around them. Thus the space of the operator can be in the previous token,
+    /// OPEN_BRACE, CLOSE_BRACE, INTERSECT, SPILL, SINGLE_SHEET_PREFIX and INTRA_TABLE_REFERENCE can
+    /// include the whitespaces around them. Thus the space of the operator can be in the previous token,
     /// as in <c>(A1) B1</c> and <c>#REF! B1</c>, or in the current token, as in <c>A1 (B1)</c>
     /// and <c>A1 #REF!</c>.
     /// </remarks>
@@ -474,14 +523,14 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     }
 
     /// <summary>
-    /// Can the token be the first token of a <c>ref_range_expression</c>?
+    /// Can the token be the first token of the right operand of an intersection?
     /// </summary>
     private static bool CanStartRefOperand(int tokenType)
     {
         return tokenType is Token.REF_CONSTANT or Token.OPEN_BRACE or Token.A1_CELL
             or Token.A1_SPAN_REFERENCE or Token.BANG_REFERENCE or Token.SHEET_RANGE_PREFIX
             or Token.REF_FUNCTION_LIST or Token.NAME or Token.BOOK_PREFIX
-            or Token.SINGLE_SHEET_PREFIX or Token.INTRA_TABLE_REFERENCE;
+            or Token.SINGLE_SHEET_PREFIX or Token.INTRA_TABLE_REFERENCE or Token.INTERSECT;
     }
 
     /// <summary>
@@ -490,20 +539,27 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     /// </summary>
     private bool HasSpaceBeforeCurrentToken()
     {
-        // Skip the whitespaces at the start of the current token, e.g. in ` (`.
-        var index = _tokenSource.StartIndex;
-        var tokenEnd = _tokenSource.StartIndex + _tokenSource.Length;
-        while (index < tokenEnd && IsWhitespace(_input[index]))
-            index++;
-
         // The whitespaces before the first significant char can also be at the end of the previous token, e.g. in `) `.
-        for (var i = index - 1; i >= 0 && IsWhitespace(_input[i]); --i)
+        for (var i = GetFirstSignificantIndex() - 1; i >= 0 && IsWhitespace(_input[i]); --i)
         {
             if (_input[i] == ' ')
                 return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Get the index after the whitespaces at the start of the current token, e.g. in <c> (</c>.
+    /// </summary>
+    private int GetFirstSignificantIndex()
+    {
+        var index = _tokenSource.StartIndex;
+        var tokenEnd = _tokenSource.StartIndex + _tokenSource.Length;
+        while (index < tokenEnd && IsWhitespace(_input[index]))
+            index++;
+
+        return index;
     }
 
     /// <summary>
@@ -542,7 +598,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
         while (_la == Token.COLON)
         {
             Consume();
-            var rightNode = RefSpillExpression();
+            var rightNode = _la == Token.INTERSECT ? RefImplicitOperand() : RefSpillExpression();
             leftNode = _factory.BinaryNode(_context, new SymbolRange(start, _tokenSource.StartIndex), BinaryOperation.Range, leftNode, rightNode);
         }
 

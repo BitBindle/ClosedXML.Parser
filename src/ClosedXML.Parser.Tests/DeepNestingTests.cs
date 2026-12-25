@@ -38,6 +38,9 @@ public class DeepNestingTests
         { "+", "1", "" }, // Unary plus
         { "@", "A1", "" }, // Implicit intersection
         { "@(", "A1", ")" }, // Implicit intersection of a reference in parentheses
+        { "@", "1", "" }, // Implicit intersection of a value
+        { "A1:@", "A1", "" }, // Implicit intersection of a range operand
+        { "A1 @", "A1", "" }, // Implicit intersection of an intersection operand
         { "A1:(", "A1", ")" }, // Range operand in parentheses
         { "A1 (", "A1", ")" }, // Intersection operand in parentheses
         { "A1,(", "A1", ")" }, // Union operand in parentheses
