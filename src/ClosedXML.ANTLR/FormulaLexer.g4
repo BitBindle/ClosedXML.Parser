@@ -238,6 +238,7 @@ fragment SHEET_NAME_START_CHARACTER
         | '\u{10000}' .. '\u{10FFFF}'
         ;
 
+// The original grammar has no apostrophe at the end of the name. The parser also accepts such a name, e.g. 'a'''!A1.
 fragment SHEET_NAME_SPECIAL
         : SHEET_NAME_BASE_CHARACTER SHEET_NAME_CHARACTER_SPECIAL*
         ;

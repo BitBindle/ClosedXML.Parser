@@ -9,12 +9,13 @@ public class LexerGeneratorTests
 
     [Fact]
     [Trait("Issue", "56")]
-    public void The_lexer_tables_are_the_output_of_the_generator()
+    public async Task The_lexer_tables_are_the_output_of_the_generator()
     {
-        var files = Program.Generate(File.ReadAllText(Path.Combine(DataDirectory, "FormulaLexer.g4"))).ToList();
+        var files = Program.Generate(await File.ReadAllTextAsync(Path.Combine(DataDirectory, "FormulaLexer.g4"))).ToList();
 
         Assert.Equal(["RolexA1Dfa.cs", "RolexR1C1Dfa.cs"], files.Select(file => file.FileName));
-        Assert.All(files, file => Assert.Equal(File.ReadAllText(Path.Combine(DataDirectory, file.FileName)), file.Content, ignoreLineEndingDifferences: true));
+        foreach (var (fileName, content) in files)
+            Assert.Equal(await File.ReadAllTextAsync(Path.Combine(DataDirectory, fileName)), content, ignoreLineEndingDifferences: true);
     }
 
     [Fact]
@@ -58,7 +59,7 @@ public class LexerGeneratorTests
     [Fact]
     public void Automaton_has_one_state_for_all_equal_ends()
     {
-        // The start, the states after 'a' and 'b', and one state after 'c'.
+        // The start, one state after 'a' or 'b', and one state after 'c'.
         Assert.Equal(3, CreateAutomaton("lexer grammar G; T : 'ac' | 'bc' ;").States.Count);
         Assert.Equal(5, CreateAutomaton("lexer grammar G; T : 'ac' ; U : 'bc' ;").States.Count);
     }
@@ -84,6 +85,7 @@ public class LexerGeneratorTests
     [InlineData(@"T : '\u12x4' ;", "Line 2 of the grammar must have a hexadecimal number.")]
     [InlineData(@"T : '\u{12' ;", "Line 2 of the grammar must have '}'.")]
     [InlineData(@"T : '\u{110000}' ;", "Line 2 of the grammar must have a code point.")]
+    [InlineData("T : 'a' ; /* U : 'b' ;", "Line 2 of the grammar must have '*/'.")]
     [InlineData("T : U ;", "The grammar has no rule 'U'.")]
     [InlineData("T : 'a' ; T : 'b' ;", "The grammar has two rules 'T'.")]
     [InlineData("T : 'a' T? ;", "The rule 'T' uses itself.")]
@@ -104,14 +106,14 @@ public class LexerGeneratorTests
     }
 
     [Fact]
-    public void Program_needs_the_directory_of_the_repository()
+    public async Task Program_needs_the_directory_of_the_repository()
     {
-        Assert.Equal(1, Program.Main([]));
-        Assert.Equal(1, Program.Main([DataDirectory]));
+        Assert.Equal(1, await Program.Main([]));
+        Assert.Equal(1, await Program.Main([DataDirectory]));
     }
 
     [Fact]
-    public void Program_writes_the_tables_into_the_repository()
+    public async Task Program_writes_the_tables_into_the_repository()
     {
         var root = Directory.CreateTempSubdirectory();
         try
@@ -120,7 +122,7 @@ public class LexerGeneratorTests
             var tableDirectory = root.CreateSubdirectory("src/ClosedXML.Parser/Rolex");
             File.Copy(Path.Combine(DataDirectory, "FormulaLexer.g4"), Path.Combine(grammarDirectory.FullName, "FormulaLexer.g4"));
 
-            Assert.Equal(0, Program.Main([root.FullName]));
+            Assert.Equal(0, await Program.Main([root.FullName]));
             Assert.Equal(["RolexA1Dfa.cs", "RolexR1C1Dfa.cs"], tableDirectory.GetFiles().Select(file => file.Name).Order());
         }
         finally

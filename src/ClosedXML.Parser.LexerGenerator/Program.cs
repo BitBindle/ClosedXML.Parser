@@ -9,16 +9,16 @@ public static class Program
 
     private const string TableDirectory = "src/ClosedXML.Parser/Rolex";
 
-    public static int Main(string[] args)
+    public static async Task<int> Main(string[] args)
     {
         if (args.Length != 1 || !File.Exists(Path.Combine(args[0], GrammarPath)))
         {
-            Console.Error.WriteLine("Usage: dotnet run --project src/ClosedXML.Parser.LexerGenerator -- <directory of the repository>");
+            await Console.Error.WriteLineAsync("Usage: dotnet run --project src/ClosedXML.Parser.LexerGenerator -- <directory of the repository>");
             return 1;
         }
 
-        foreach (var (fileName, content) in Generate(File.ReadAllText(Path.Combine(args[0], GrammarPath))))
-            File.WriteAllText(Path.Combine(args[0], TableDirectory, fileName), content);
+        foreach (var (fileName, content) in Generate(await File.ReadAllTextAsync(Path.Combine(args[0], GrammarPath))))
+            await File.WriteAllTextAsync(Path.Combine(args[0], TableDirectory, fileName), content);
 
         return 0;
     }

@@ -291,17 +291,20 @@ public sealed class LexerGrammar
                 if (char.IsWhiteSpace(_text[_index]))
                     ++_index;
                 else if (string.CompareOrdinal(_text, _index, "//", 0, 2) == 0)
-                    SkipComment("\n");
+                    SkipComment("\n", canEndWithText: true);
                 else if (string.CompareOrdinal(_text, _index, "/*", 0, 2) == 0)
-                    SkipComment("*/");
+                    SkipComment("*/", canEndWithText: false);
                 else
                     return;
             }
         }
 
-        private void SkipComment(string end)
+        private void SkipComment(string end, bool canEndWithText)
         {
             var endIndex = _text.IndexOf(end, _index + 2, StringComparison.Ordinal);
+            if (endIndex < 0 && !canEndWithText)
+                throw Error($"'{end}'");
+
             _index = endIndex < 0 ? _text.Length : endIndex + end.Length;
         }
 
