@@ -428,14 +428,14 @@ internal static class TokenParser
     }
 
     /// <summary>
-    /// Read the area and the columns of a structured reference. The lexer accepts some texts that
-    /// are not in the grammar, for example <c>[ ]</c> and <c>[[A][B]]</c>.
+    /// Read the area and the columns of a structured reference. In the text <c>[ \n]</c>, the grammar reads
+    /// the line break as the name of a column. The method reads only whitespaces, so it refuses the text.
     /// </summary>
     /// <param name="input">The token <c>INTRA_TABLE_REFERENCE</c>. Whitespaces can be around it.</param>
     /// <param name="area">The area of the table.</param>
     /// <param name="firstColumn">The first column, unescaped, or empty for no column.</param>
     /// <param name="lastColumn">The last column, unescaped, or empty if there is no range of columns.</param>
-    /// <returns><c>false</c> if the text is not in the grammar.</returns>
+    /// <returns><c>false</c> if the method cannot read the text.</returns>
     internal static bool TryParseIntraTableReference(ReadOnlySpan<char> input, out StructuredReferenceArea area, out ReadOnlySpan<char> firstColumn, out ReadOnlySpan<char> lastColumn)
     {
         area = StructuredReferenceArea.None;

@@ -12,11 +12,12 @@ ClosedXML.Parser is a .NET library that parses Excel formulas into an abstract s
 | `ClosedXML.Parser` | The library: the lexer, the parser and the formula converters. |
 | `ClosedXML.Parser.Ast` | AST nodes and an AST factory. The tests use them. |
 | `ClosedXML.ANTLR` | The ANTLR grammar of the lexer and the parser, and a console application for manual experiments. |
+| `ClosedXML.Parser.LexerGenerator` | A console application that generates the tables of the lexer from the ANTLR grammar. |
 | `ClosedXML.Parser.Tests` | xUnit tests. |
 
 The projects are in the `src` folder. All .NET projects target `net10.0`.
 `Directory.Build.props` holds the shared project settings.
-Antlr2Rolex and Rolex generate the lexer in `src/ClosedXML.Parser/Rolex` from `src/ClosedXML.ANTLR/FormulaLexer.g4`.
+`ClosedXML.Parser.LexerGenerator` generates the tables of the lexer in `src/ClosedXML.Parser/Rolex` from `src/ClosedXML.ANTLR/FormulaLexer.g4`.
 
 The base branch is `develop`.
 
