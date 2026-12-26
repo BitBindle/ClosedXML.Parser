@@ -106,6 +106,40 @@ public class ConstantRuleTests
         }));
     }
 
+    [Theory]
+    [InlineData("{\"a\";\"b!c\"}", "a", "b!c")]
+    [InlineData("{\"Data!E1:E2\";\"Data!A1:A2\"}", "Data!E1:E2", "Data!A1:A2")]
+    [InlineData("{\"!\" ; \"'a'!\"}", "!", "'a'!")]
+    [Trait("Issue", "70")]
+    public void Text_after_a_semicolon_can_contain_an_exclamation_mark(string formula, string first, string second)
+    {
+        // Without a comma or a space, a sheet name could be the longest token at the semicolon.
+        AssertFormula.SingleNodeParsed(formula, new ArrayNode(2, 1, new[] { new ScalarValue(first), new ScalarValue(second) }));
+    }
+
+    [Theory]
+    [InlineData("{\"a\";\"b!c\"}")]
+    [InlineData("{1;\"b!c\"}")]
+    [InlineData("{TRUE;\"b!c\"}")]
+    [Trait("Issue", "70")]
+    public void Array_with_an_exclamation_mark_in_a_text_is_equal_in_both_styles(string formula)
+    {
+        Assert.Equal(formula, FormulaConverter.ToR1C1(formula, 1, 1));
+        Assert.Equal(formula, FormulaConverter.ToA1(formula, 1, 1));
+    }
+
+    [Theory]
+    [InlineData("a;b!A1")]
+    [InlineData("a\"b!A1")]
+    [Trait("Issue", "70")]
+    public void Sheet_name_with_a_semicolon_or_a_quotation_mark_needs_apostrophes(string reference)
+    {
+        Assert.Throws<ParsingException>(() => FormulaConverter.ToR1C1(reference, 1, 1));
+
+        var quoted = "'" + reference.Replace("!", "'!");
+        Assert.Equal(quoted, FormulaConverter.ToA1(FormulaConverter.ToR1C1(quoted, 1, 1), 1, 1));
+    }
+
     [Fact]
     public void Number_in_array_can_have_plus_prefix()
     {
