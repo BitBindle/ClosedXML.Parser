@@ -646,7 +646,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     var startIdx = _tokenSource.StartIndex;
                     var area = TokenParser.ParseReference(GetCurrentToken(), _a1Mode);
                     Consume();
-                    if (_la == Token.COLON && LL(1) == Token.A1_CELL)
+                    if (IsColonOfArea())
                     {
                         Consume();
                         var secondCell = TokenParser.ParseReference(GetCurrentToken(), _a1Mode);
@@ -842,7 +842,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
         {
             // -> REF_CONSTANT A1_CELL
             Match(Token.A1_CELL);
-            if (_la == Token.COLON && LL(1) == Token.A1_CELL)
+            if (IsColonOfArea())
             {
                 // -> REF_CONSTANT A1_CELL COLON A1_CELL
                 Match(Token.COLON);
@@ -854,6 +854,16 @@ public class FormulaParser<TScalarValue, TNode, TContext>
             // -> REF_CONSTANT A1_SPAN_REFERENCE
             Match(Token.A1_SPAN_REFERENCE);
         }
+    }
+
+    /// <summary>
+    /// Is the current token the colon between the two cells of an area? The operator <c>#</c> has a higher priority than the
+    /// colon, so it applies only to the last cell. In <c>A1:C1#</c>, the colon is thus the range operator.
+    /// </summary>
+    private bool IsColonOfArea()
+    {
+        // The ` #REF!` error after a space is a SPILL token and a SINGLE_SHEET_PREFIX token.
+        return _la == Token.COLON && LL(1) == Token.A1_CELL && (LL(2) != Token.SPILL || LL(3) == Token.SINGLE_SHEET_PREFIX);
     }
 
     /// <summary>
@@ -873,7 +883,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
             var cell = TokenParser.ParseReference(cellToken, _a1Mode);
             Consume();
             var area = cell;
-            if (_la == Token.COLON && LL(1) == Token.A1_CELL)
+            if (IsColonOfArea())
             {
                 Consume();
                 var secondCell = TokenParser.ParseReference(GetCurrentToken(), _a1Mode);

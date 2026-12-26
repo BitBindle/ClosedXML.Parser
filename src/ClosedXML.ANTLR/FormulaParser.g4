@@ -155,6 +155,7 @@ cell_reference
         | NAME COLON SINGLE_SHEET_PREFIX a1_reference        // external_cell_reference
         ;
 
+// The operator SPILL applies only to the last cell of `A1:C1#`, so the colon is the range operator there.
 a1_reference
         : A1_CELL
         | A1_CELL COLON A1_CELL
