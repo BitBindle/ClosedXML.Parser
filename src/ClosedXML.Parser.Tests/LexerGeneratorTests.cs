@@ -106,6 +106,17 @@ public class LexerGeneratorTests
     }
 
     [Fact]
+    public async Task Sections_must_have_the_same_tokens()
+    {
+        var grammar = await File.ReadAllTextAsync(Path.Combine(DataDirectory, "FormulaLexer.g4"));
+        var index = grammar.IndexOf("A1_CELL", StringComparison.Ordinal);
+
+        var ex = Assert.Throws<FormatException>(() => Program.Generate(grammar.Insert(index, "NEW : 'new' ;\n")).ToList());
+
+        Assert.Equal("The sections of the A1 and R1C1 references must have the same tokens in the same order.", ex.Message);
+    }
+
+    [Fact]
     public async Task Program_needs_the_directory_of_the_repository()
     {
         Assert.Equal(1, await Program.Main([]));
@@ -170,7 +181,8 @@ public class LexerGeneratorTests
         {
             var grammarDirectory = root.CreateSubdirectory("src/ClosedXML.ANTLR");
             root.CreateSubdirectory("src/ClosedXML.Parser/Rolex");
-            File.Copy(Path.Combine(DataDirectory, "FormulaLexer.g4"), Path.Combine(grammarDirectory.FullName, "FormulaLexer.g4"));
+            var grammar = await File.ReadAllTextAsync(Path.Combine(DataDirectory, "FormulaLexer.g4"));
+            await File.WriteAllTextAsync(Path.Combine(grammarDirectory.FullName, "FormulaLexer.g4"), grammar);
             await action(root.FullName);
         }
         finally

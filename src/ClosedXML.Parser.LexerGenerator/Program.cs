@@ -23,8 +23,8 @@ public static class Program
         }
         catch (FormatException ex)
         {
-            // The grammar has an error.
-            await Console.Error.WriteLineAsync(ex.Message.AsMemory(), cancellation.Token);
+            // The person needs the error of the grammar also after Ctrl+C.
+            await Console.Error.WriteLineAsync(ex.Message.AsMemory(), CancellationToken.None);
             return 1;
         }
         finally
@@ -67,8 +67,15 @@ public static class Program
     /// <param name="grammarText">The text of <c>FormulaLexer.g4</c>.</param>
     public static IEnumerable<(string FileName, string Content)> Generate(string grammarText)
     {
-        yield return GenerateFile("RolexA1Dfa", LexerGrammar.ReadA1(grammarText));
-        yield return GenerateFile("RolexR1C1Dfa", LexerGrammar.ReadR1C1(grammarText));
+        var a1 = LexerGrammar.ReadA1(grammarText);
+        var r1c1 = LexerGrammar.ReadR1C1(grammarText);
+
+        // The parser uses the same number for a token in both tables.
+        if (!a1.Tokens.SequenceEqual(r1c1.Tokens))
+            throw new FormatException("The sections of the A1 and R1C1 references must have the same tokens in the same order.");
+
+        yield return GenerateFile("RolexA1Dfa", a1);
+        yield return GenerateFile("RolexR1C1Dfa", r1c1);
 
         static (string, string) GenerateFile(string className, LexerGrammar grammar)
         {

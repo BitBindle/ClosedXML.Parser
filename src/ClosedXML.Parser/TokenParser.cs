@@ -435,7 +435,7 @@ internal static class TokenParser
     /// <param name="area">The area of the table.</param>
     /// <param name="firstColumn">The first column, unescaped, or empty for no column.</param>
     /// <param name="lastColumn">The last column, unescaped, or empty if there is no range of columns.</param>
-    /// <returns><c>false</c> if the text is not in the grammar.</returns>
+    /// <returns><c>false</c> if the method cannot read the text.</returns>
     internal static bool TryParseIntraTableReference(ReadOnlySpan<char> input, out StructuredReferenceArea area, out ReadOnlySpan<char> firstColumn, out ReadOnlySpan<char> lastColumn)
     {
         area = StructuredReferenceArea.None;

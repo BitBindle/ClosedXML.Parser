@@ -91,25 +91,22 @@ Use the [vscode-antlr4](https://github.com/mike-lischke/vscode-antlr4/blob/maste
 The project `ClosedXML.Parser.LexerGenerator` reads the ANTLR grammar of the lexer. It writes one table of a deterministic finite automaton (DFA) for the A1 references and one table for the R1C1 references.
 
 1. Change `src/ClosedXML.ANTLR/FormulaLexer.g4`. The generator reads only the syntax that this file uses. It gives an error for other syntax.
-2. Generate `src/ClosedXML.ANTLR/FormulaLexer.cs` with ANTLR 4.13.1. The tests compare the tokens of the two lexers. ANTLR needs Java. Its tool is the file [antlr-4.13.1-complete.jar](https://www.antlr.org/download/antlr-4.13.1-complete.jar).
+2. If you add, remove or move a token, change the numbers of the tokens in `src/ClosedXML.Parser/Token.cs`.
+3. Generate the ANTLR lexer and the ANTLR parser with ANTLR 4.13.1. The tests compare the tokens of the two lexers. ANTLR needs Java. Its tool is the file [antlr-4.13.1-complete.jar](https://www.antlr.org/download/antlr-4.13.1-complete.jar).
 
    ```bash
-   java -jar antlr-4.13.1-complete.jar -Dlanguage=CSharp src/ClosedXML.ANTLR/FormulaLexer.g4
+   java -jar antlr-4.13.1-complete.jar -Dlanguage=CSharp -no-listener src/ClosedXML.ANTLR/FormulaLexer.g4 src/ClosedXML.ANTLR/FormulaParser.g4
    ```
 
-   ANTLR also writes the file `FormulaLexer.interp`. The repository does not need it.
-3. Run the generator in the directory of the repository:
+   ANTLR also writes two files with the extension `.interp`. The repository does not need them.
+4. Run the generator in the directory of the repository:
 
    ```bash
    dotnet run --project src/ClosedXML.Parser.LexerGenerator -- .
    ```
 
-4. Commit the changed files with the grammar:
-
-   * `FormulaLexer.cs` and `FormulaLexer.tokens` in `src/ClosedXML.ANTLR`.
-   * `RolexA1Dfa.cs` and `RolexR1C1Dfa.cs` in `src/ClosedXML.Parser/Rolex`. A test fails if the tables are different from the output of the generator.
-
-5. If you add, remove or move a token, the numbers of the tokens change. Then also change `src/ClosedXML.Parser/Token.cs`, and generate `src/ClosedXML.ANTLR/FormulaParser.cs` with ANTLR.
+5. Run the tests. A test fails if the tables are different from the output of the generator.
+6. Commit the grammar and all files that changed in the steps before. The generated files are the `.cs` and `.tokens` files in `src/ClosedXML.ANTLR` and the tables in `src/ClosedXML.Parser/Rolex`.
 
 The grammar has two sections of local references. The *Local R1C1 References* section is a comment, because ANTLR reads the A1 references. The generator reads this section for the R1C1 table.
 
