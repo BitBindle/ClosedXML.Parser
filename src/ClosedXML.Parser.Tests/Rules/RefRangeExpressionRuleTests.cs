@@ -103,6 +103,11 @@ public class RefRangeExpressionRuleTests
             yield return new object[] { "A1:C1# Sheet2!B2", new BinaryNode(BinaryOperation.Intersection, range, new SheetReferenceNode("Sheet2", b2)) };
             yield return new object[] { "A1:C1# 'My Sheet'!B2", new BinaryNode(BinaryOperation.Intersection, range, new SheetReferenceNode("My Sheet", b2)) };
 
+            var e5 = new ReferenceNode(new ReferenceArea(5, 5, A1));
+            var a1B2 = new ReferenceNode(new ReferenceArea(new RowCol(1, 1, A1), new RowCol(2, 2, A1)));
+            yield return new object[] { "A1:B2:C1#", new BinaryNode(BinaryOperation.Range, a1B2, spill) };
+            yield return new object[] { "A1:C1#:E5", new BinaryNode(BinaryOperation.Range, range, e5) };
+
             // The text ` #` is the start of an error, so the two cells are an area.
             var area = new ReferenceNode(new ReferenceArea(new RowCol(1, 1, A1), new RowCol(1, 3, A1)));
             yield return new object[] { "A1:C1 #REF!", new BinaryNode(BinaryOperation.Intersection, area, new ValueNode("Error", "#REF!")) };
