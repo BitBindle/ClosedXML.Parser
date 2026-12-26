@@ -18,6 +18,7 @@ public class RefFunctionCallRuleTests
 
     [Theory]
     [Trait("Issue", "50")]
+    [Trait("Issue", "67")]
     [InlineData("XLOOKUP")]
     [InlineData("_xlfn.XLOOKUP")]
     [InlineData("_XLFN.xlookup")]
@@ -39,6 +40,10 @@ public class RefFunctionCallRuleTests
     [InlineData("LAMBDA")]
     [InlineData("_xlfn.TRIMRANGE")]
     [InlineData("TRIMRANGE")]
+    [InlineData("_xlfn._TRO_ALL")]
+    [InlineData("_xlfn._TRO_LEADING")]
+    [InlineData("_xlfn._TRO_TRAILING")]
+    [InlineData("_TRO_TRAILING")]
     public void Future_ref_function_is_operand_of_reference_operator(string name)
     {
         var a1 = new ReferenceNode(new ReferenceArea(new RowCol(1, 1, A1)));

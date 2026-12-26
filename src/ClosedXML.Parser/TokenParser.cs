@@ -181,8 +181,12 @@ internal static class TokenParser
             4 => IsName(name, "DROP") || IsName(name, "TAKE"),
             6 => IsName(name, "LAMBDA") || IsName(name, "SINGLE") || IsName(name, "SWITCH"),
             7 => IsName(name, "XLOOKUP"),
+            // Excel shows the _TRO functions as the operators of a trimmed range, for example `A1.:.B9`.
+            8 => IsName(name, "_TRO_ALL"),
             9 => IsName(name, "TRIMRANGE"),
             11 => IsName(name, "ANCHORARRAY"),
+            12 => IsName(name, "_TRO_LEADING"),
+            13 => IsName(name, "_TRO_TRAILING"),
             _ => false
         };
     }

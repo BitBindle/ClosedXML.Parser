@@ -155,6 +155,7 @@ cell_reference
         | NAME COLON SINGLE_SHEET_PREFIX a1_reference        // external_cell_reference
         ;
 
+// The operator SPILL applies only to the last cell of `A1:C1#`, so the colon is the range operator there.
 a1_reference
         : A1_CELL
         | A1_CELL COLON A1_CELL
@@ -256,8 +257,8 @@ table_name
 
 /* ---------------------------- Function calls ----------------------------- */
 
-// The C# parser also reads the future functions ANCHORARRAY, DROP, IFS, LAMBDA, LET, SINGLE, SWITCH, TAKE, TRIMRANGE
-// and XLOOKUP as a REF_FUNCTION_LIST token.
+// The C# parser also reads the future functions ANCHORARRAY, DROP, IFS, LAMBDA, LET, SINGLE, SWITCH, TAKE, TRIMRANGE,
+// XLOOKUP, _TRO_ALL, _TRO_LEADING and _TRO_TRAILING as a REF_FUNCTION_LIST token.
 ref_function_call
         : REF_FUNCTION_LIST argument_list lambda_arguments*
         ;
