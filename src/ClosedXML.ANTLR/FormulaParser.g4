@@ -97,6 +97,7 @@ ref_range_expression
         : ref_spill_expression (COLON ref_spill_expression)* (COLON INTERSECT ref_implicit_expression)?
         ;
 
+// The C# parser gives an error for SPILL after A1_SPAN_REFERENCE, e.g. `A:C#`. The last column or row is not a cell.
 ref_spill_expression
         : ref_atom_expression SPILL?
         ;
@@ -145,7 +146,7 @@ constant_list_row
 
 cell_reference
         : a1_reference                                       // local_cell_reference
-        | BANG_REFERENCE                                     // external_cell_reference
+        | BANG_REFERENCE (COLON A1_CELL)?                    // external_cell_reference, the area `!A1:C1` has two cells
         | SHEET_RANGE_PREFIX a1_reference                    // external_cell_reference
         | SINGLE_SHEET_PREFIX (a1_reference | REF_CONSTANT)  // external_cell_reference
         // TODO: This is a workaround for the 3D reference aliasing problem

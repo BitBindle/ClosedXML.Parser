@@ -664,15 +664,14 @@ public class FormulaParser<TScalarValue, TNode, TContext>
             case Token.A1_SPAN_REFERENCE:
                 {
                     var start = _tokenSource.StartIndex;
-                    var area = TokenParser.ParseReference(GetCurrentToken(), _a1Mode);
-                    Consume();
+                    var area = SpanReference();
                     var end = _tokenSource.StartIndex;
                     var reference = _factory.Reference(_context, new SymbolRange(start, end), area);
                     return reference;
                 }
 
             // cell_reference:
-            //     BANG_REFERENCE
+            //     BANG_REFERENCE (COLON A1_CELL)?
             case Token.BANG_REFERENCE:
                 {
                     // Slice away '!' from the bang reference so it can be parsed.
@@ -686,6 +685,17 @@ public class FormulaParser<TScalarValue, TNode, TContext>
 
                     var reference = TokenParser.ParseReference(referenceToken, _a1Mode);
                     Consume();
+                    if (reference.IsRowSpan || reference.IsColSpan)
+                    {
+                        ThrowIfSpillOfSpan();
+                    }
+                    else if (IsColonOfArea())
+                    {
+                        Consume();
+                        reference = new ReferenceArea(reference.First, TokenParser.ParseReference(GetCurrentToken(), _a1Mode).First);
+                        Consume();
+                    }
+
                     return _factory.BangReference(_context, new SymbolRange(start, _tokenSource.StartIndex), reference);
                 }
         
@@ -852,7 +862,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
         else if (_la == Token.A1_SPAN_REFERENCE)
         {
             // -> REF_CONSTANT A1_SPAN_REFERENCE
-            Match(Token.A1_SPAN_REFERENCE);
+            SpanReference();
         }
     }
 
@@ -894,13 +904,27 @@ public class FormulaParser<TScalarValue, TNode, TContext>
         }
 
         if (_la == Token.A1_SPAN_REFERENCE)
-        {
-            var area = TokenParser.ParseReference(GetCurrentToken(), _a1Mode);
-            Consume();
-            return area;
-        }
+            return SpanReference();
 
         return null;
+    }
+
+    private ReferenceArea SpanReference()
+    {
+        var area = TokenParser.ParseReference(GetCurrentToken(), _a1Mode);
+        Consume();
+        ThrowIfSpillOfSpan();
+        return area;
+    }
+
+    /// <summary>
+    /// The operator <c>#</c> has a higher priority than the colon. In <c>A:C#</c> or <c>1:3#</c>, it applies to <c>C</c> or
+    /// <c>3</c>, and that is not a cell.
+    /// </summary>
+    private void ThrowIfSpillOfSpan()
+    {
+        if (_la == Token.SPILL)
+            throw UnexpectedTokenError();
     }
 
     private TNode ErrorNode()
