@@ -113,39 +113,40 @@ public class LexerGeneratorTests
     }
 
     [Fact]
-    public async Task Generator_can_be_cancelled()
+    public async Task Error_of_the_r1c1_section_has_the_line_of_the_file()
     {
-        var root = Directory.CreateTempSubdirectory();
-        try
-        {
-            var grammarDirectory = root.CreateSubdirectory("src/ClosedXML.ANTLR");
-            File.Copy(Path.Combine(DataDirectory, "FormulaLexer.g4"), Path.Combine(grammarDirectory.FullName, "FormulaLexer.g4"));
+        var lines = await File.ReadAllLinesAsync(Path.Combine(DataDirectory, "FormulaLexer.g4"));
+        var index = Array.FindIndex(lines, line => line.Contains(": C COLUMN_ABSOLUTE_DIGIT_SEQUENCE"));
+        lines[index] = lines[index].Replace(": C", ": ~C");
+        var grammar = string.Join('\n', lines);
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Program.RunAsync([root.FullName], new CancellationToken(canceled: true)));
-        }
-        finally
+        _ = LexerGrammar.ReadA1(grammar);
+        var ex = Assert.Throws<FormatException>(() => LexerGrammar.ReadR1C1(grammar));
+
+        Assert.Equal($"Line {index + 1} of the grammar must have a name.", ex.Message);
+        await WithRepository(async root =>
         {
-            root.Delete(recursive: true);
-        }
+            await File.WriteAllTextAsync(Path.Combine(root, "src/ClosedXML.ANTLR/FormulaLexer.g4"), grammar);
+
+            Assert.Equal(1, await Program.Main([root]));
+            Assert.Empty(Directory.GetFiles(Path.Combine(root, "src/ClosedXML.Parser/Rolex")));
+        });
     }
 
     [Fact]
-    public async Task Program_writes_the_tables_into_the_repository()
+    public Task Generator_can_be_cancelled()
     {
-        var root = Directory.CreateTempSubdirectory();
-        try
-        {
-            var grammarDirectory = root.CreateSubdirectory("src/ClosedXML.ANTLR");
-            var tableDirectory = root.CreateSubdirectory("src/ClosedXML.Parser/Rolex");
-            File.Copy(Path.Combine(DataDirectory, "FormulaLexer.g4"), Path.Combine(grammarDirectory.FullName, "FormulaLexer.g4"));
+        return WithRepository(root => Assert.ThrowsAnyAsync<OperationCanceledException>(() => Program.RunAsync([root], new CancellationToken(canceled: true))));
+    }
 
-            Assert.Equal(0, await Program.Main([root.FullName]));
-            Assert.Equal(["RolexA1Dfa.cs", "RolexR1C1Dfa.cs"], tableDirectory.GetFiles().Select(file => file.Name).Order());
-        }
-        finally
+    [Fact]
+    public Task Program_writes_the_tables_into_the_repository()
+    {
+        return WithRepository(async root =>
         {
-            root.Delete(recursive: true);
-        }
+            Assert.Equal(0, await Program.Main([root]));
+            Assert.Equal(["RolexA1Dfa.cs", "RolexR1C1Dfa.cs"], Directory.GetFiles(Path.Combine(root, "src/ClosedXML.Parser/Rolex")).Select(Path.GetFileName).Order());
+        });
     }
 
     [Theory]
@@ -160,6 +161,22 @@ public class LexerGeneratorTests
     public void Tokens_are_equal_to_the_tokens_of_the_antlr_lexer(string formula)
     {
         Assert.Equal(AssertFormula.GetAntlrTokens(formula), RolexLexer.GetTokensA1(formula));
+    }
+
+    private static async Task WithRepository(Func<string, Task> action)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var grammarDirectory = root.CreateSubdirectory("src/ClosedXML.ANTLR");
+            root.CreateSubdirectory("src/ClosedXML.Parser/Rolex");
+            File.Copy(Path.Combine(DataDirectory, "FormulaLexer.g4"), Path.Combine(grammarDirectory.FullName, "FormulaLexer.g4"));
+            await action(root.FullName);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
     }
 
     private static LexerAutomaton CreateAutomaton(string grammar) => LexerAutomaton.Create(LexerGrammar.ReadA1(grammar));

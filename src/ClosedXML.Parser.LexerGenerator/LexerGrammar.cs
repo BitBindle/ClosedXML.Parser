@@ -47,9 +47,11 @@ public sealed class LexerGrammar
     public static LexerGrammar ReadR1C1(string text)
     {
         text = text.ReplaceLineEndings("\n");
-        text = ReplaceOnce(text, R1C1Section + "\n/*\n", "*/\n");
+
+        // Each replacement keeps the line breaks, because an error has the number of the line.
+        text = ReplaceOnce(text, R1C1Section + "\n/*\n", "*/\n\n");
         text = ReplaceOnce(text, A1Section + "\n", "/*\n");
-        return Read(ReplaceOnce(text, ColumnSheetRange, ""));
+        return Read(ReplaceOnce(text, ColumnSheetRange, "\n"));
 
         static string ReplaceOnce(string text, string oldText, string newText)
         {

@@ -104,7 +104,12 @@ The project `ClosedXML.Parser.LexerGenerator` reads the ANTLR grammar of the lex
    dotnet run --project src/ClosedXML.Parser.LexerGenerator -- .
    ```
 
-4. Commit the two C# lexers with the grammar: the ANTLR lexer, and the tables `src/ClosedXML.Parser/Rolex/RolexA1Dfa.cs` and `src/ClosedXML.Parser/Rolex/RolexR1C1Dfa.cs`. A test fails if the tables are different from the output of the generator.
+4. Commit the changed files with the grammar:
+
+   * `FormulaLexer.cs` and `FormulaLexer.tokens` in `src/ClosedXML.ANTLR`.
+   * `RolexA1Dfa.cs` and `RolexR1C1Dfa.cs` in `src/ClosedXML.Parser/Rolex`. A test fails if the tables are different from the output of the generator.
+
+5. If you add, remove or move a token, the numbers of the tokens change. Then also change `src/ClosedXML.Parser/Token.cs`, and generate `src/ClosedXML.ANTLR/FormulaParser.cs` with ANTLR.
 
 The grammar has two sections of local references. The *Local R1C1 References* section is a comment, because ANTLR reads the A1 references. The generator reads this section for the R1C1 table.
 
