@@ -108,10 +108,11 @@ public class LexerGeneratorTests
     [Fact]
     public async Task Sections_must_have_the_same_tokens()
     {
+        const string a1Section = "/* -------------------------- Local A1 References -------------------------- */";
         var grammar = await File.ReadAllTextAsync(Path.Combine(DataDirectory, "FormulaLexer.g4"));
-        var index = grammar.IndexOf("A1_CELL", StringComparison.Ordinal);
+        var otherGrammar = grammar.Replace(a1Section, a1Section + "\nNEW : 'new' ;");
 
-        var ex = Assert.Throws<FormatException>(() => Program.Generate(grammar.Insert(index, "NEW : 'new' ;\n")).ToList());
+        var ex = Assert.Throws<FormatException>(() => Program.Generate(otherGrammar).ToList());
 
         Assert.Equal("The sections of the A1 and R1C1 references must have the same tokens in the same order.", ex.Message);
     }
