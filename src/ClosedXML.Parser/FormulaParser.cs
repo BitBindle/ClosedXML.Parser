@@ -862,8 +862,7 @@ public class FormulaParser<TScalarValue, TNode, TContext>
     /// </summary>
     private bool IsColonOfArea()
     {
-        // The ` #REF!` error after a space is a SPILL token and a SINGLE_SHEET_PREFIX token.
-        return _la == Token.COLON && LL(1) == Token.A1_CELL && (LL(2) != Token.SPILL || LL(3) == Token.SINGLE_SHEET_PREFIX);
+        return _la == Token.COLON && LL(1) == Token.A1_CELL && LL(2) != Token.SPILL;
     }
 
     /// <summary>

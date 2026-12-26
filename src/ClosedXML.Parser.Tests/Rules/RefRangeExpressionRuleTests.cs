@@ -62,6 +62,18 @@ public class RefRangeExpressionRuleTests
         AssertFormula.SingleNodeParsed(formula, expectedNode);
     }
 
+    [Fact]
+    [Trait("Issue", "66")]
+    public void Spill_after_two_cells_applies_to_the_last_cell_in_r1c1()
+    {
+        var first = new ReferenceNode(new ReferenceArea(new RowCol(ReferenceAxisType.Absolute, 1, ReferenceAxisType.Absolute, 1, R1C1)));
+        var last = new ReferenceNode(new ReferenceArea(new RowCol(ReferenceAxisType.Absolute, 1, ReferenceAxisType.Absolute, 3, R1C1)));
+
+        var node = FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaR1C1("R1C1:R1C3#", new Ctx(), new F());
+
+        Assert.Equal(new BinaryNode(BinaryOperation.Range, first, new UnaryNode(UnaryOperation.SpillRange, last)), node);
+    }
+
     [Theory]
     [Trait("Issue", "66")]
     [InlineData("SUM(A1:C1#)")]
@@ -84,6 +96,12 @@ public class RefRangeExpressionRuleTests
             yield return new object[] { "[1]Sheet1!A1:C1#", new BinaryNode(BinaryOperation.Range, new ExternalSheetReferenceNode(1, "Sheet1", a1), spill) };
             yield return new object[] { "JAN:DEC!A1:C1#", new BinaryNode(BinaryOperation.Range, new Reference3DNode("JAN", "DEC", a1), spill) };
             yield return new object[] { "#REF!A1:C1#", new BinaryNode(BinaryOperation.Range, new ValueNode("Error", "#REF!"), spill) };
+
+            var b2 = new ReferenceArea(2, 2, A1);
+            var range = new BinaryNode(BinaryOperation.Range, new ReferenceNode(a1), spill);
+            yield return new object[] { "A1:C1# B2", new BinaryNode(BinaryOperation.Intersection, range, new ReferenceNode(b2)) };
+            yield return new object[] { "A1:C1# Sheet2!B2", new BinaryNode(BinaryOperation.Intersection, range, new SheetReferenceNode("Sheet2", b2)) };
+            yield return new object[] { "A1:C1# 'My Sheet'!B2", new BinaryNode(BinaryOperation.Intersection, range, new SheetReferenceNode("My Sheet", b2)) };
 
             // The text ` #` is the start of an error, so the two cells are an area.
             var area = new ReferenceNode(new ReferenceArea(new RowCol(1, 1, A1), new RowCol(1, 3, A1)));
