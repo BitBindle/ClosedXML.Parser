@@ -257,8 +257,8 @@ table_name
 
 /* ---------------------------- Function calls ----------------------------- */
 
-// The C# parser also reads the future functions ANCHORARRAY, DROP, IFS, LAMBDA, LET, SINGLE, SWITCH, TAKE, TRIMRANGE
-// and XLOOKUP as a REF_FUNCTION_LIST token.
+// The C# parser also reads the future functions ANCHORARRAY, DROP, IFS, LAMBDA, LET, SINGLE, SWITCH, TAKE, TRIMRANGE,
+// XLOOKUP, _TRO_ALL, _TRO_LEADING and _TRO_TRAILING as a REF_FUNCTION_LIST token.
 ref_function_call
         : REF_FUNCTION_LIST argument_list lambda_arguments*
         ;
