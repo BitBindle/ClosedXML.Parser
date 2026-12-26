@@ -11,14 +11,44 @@ public static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        using var cancellation = new CancellationTokenSource();
+        Console.CancelKeyPress += Cancel;
+        try
+        {
+            return await RunAsync(args, cancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return 1;
+        }
+        finally
+        {
+            Console.CancelKeyPress -= Cancel;
+        }
+
+        void Cancel(object? sender, ConsoleCancelEventArgs e)
+        {
+            e.Cancel = true;
+            cancellation.Cancel();
+        }
+    }
+
+    /// <summary>
+    /// Write the tables of a repository.
+    /// </summary>
+    /// <param name="args">The directory of the repository.</param>
+    /// <param name="cancellationToken">Stops the read of the grammar and the write of the tables.</param>
+    /// <returns>The exit code. It is not 0 if the arguments have no repository.</returns>
+    public static async Task<int> RunAsync(string[] args, CancellationToken cancellationToken)
+    {
         if (args.Length != 1 || !File.Exists(Path.Combine(args[0], GrammarPath)))
         {
-            await Console.Error.WriteLineAsync("Usage: dotnet run --project src/ClosedXML.Parser.LexerGenerator -- <directory of the repository>");
+            await Console.Error.WriteLineAsync("Usage: dotnet run --project src/ClosedXML.Parser.LexerGenerator -- <directory of the repository>".AsMemory(), cancellationToken);
             return 1;
         }
 
-        foreach (var (fileName, content) in Generate(await File.ReadAllTextAsync(Path.Combine(args[0], GrammarPath))))
-            await File.WriteAllTextAsync(Path.Combine(args[0], TableDirectory, fileName), content);
+        foreach (var (fileName, content) in Generate(await File.ReadAllTextAsync(Path.Combine(args[0], GrammarPath), cancellationToken)))
+            await File.WriteAllTextAsync(Path.Combine(args[0], TableDirectory, fileName), content, cancellationToken);
 
         return 0;
     }

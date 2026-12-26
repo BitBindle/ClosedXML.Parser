@@ -428,8 +428,8 @@ internal static class TokenParser
     }
 
     /// <summary>
-    /// Read the area and the columns of a structured reference. The lexer accepts some texts that
-    /// are not in the grammar, for example <c>[ ]</c> and <c>[[A][B]]</c>.
+    /// Read the area and the columns of a structured reference. In the text <c>[ \n]</c>, the grammar reads
+    /// the line break as the name of a column. The method reads only whitespaces, so it refuses the text.
     /// </summary>
     /// <param name="input">The token <c>INTRA_TABLE_REFERENCE</c>. Whitespaces can be around it.</param>
     /// <param name="area">The area of the table.</param>

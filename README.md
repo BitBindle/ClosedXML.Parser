@@ -91,7 +91,13 @@ Use the [vscode-antlr4](https://github.com/mike-lischke/vscode-antlr4/blob/maste
 The project `ClosedXML.Parser.LexerGenerator` reads the ANTLR grammar of the lexer. It writes one table of a deterministic finite automaton (DFA) for the A1 references and one table for the R1C1 references.
 
 1. Change `src/ClosedXML.ANTLR/FormulaLexer.g4`. The generator reads only the syntax that this file uses. It gives an error for other syntax.
-2. Generate `src/ClosedXML.ANTLR/FormulaLexer.cs` with ANTLR 4.13.1 and the option `-Dlanguage=CSharp`. The tests compare the tokens of the two lexers.
+2. Generate `src/ClosedXML.ANTLR/FormulaLexer.cs` with ANTLR 4.13.1. The tests compare the tokens of the two lexers. ANTLR needs Java. Its tool is the file [antlr-4.13.1-complete.jar](https://www.antlr.org/download/antlr-4.13.1-complete.jar).
+
+   ```bash
+   java -jar antlr-4.13.1-complete.jar -Dlanguage=CSharp src/ClosedXML.ANTLR/FormulaLexer.g4
+   ```
+
+   ANTLR also writes the file `FormulaLexer.interp`. The repository does not need it.
 3. Run the generator in the directory of the repository:
 
    ```bash

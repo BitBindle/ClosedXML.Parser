@@ -113,6 +113,23 @@ public class LexerGeneratorTests
     }
 
     [Fact]
+    public async Task Generator_can_be_cancelled()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var grammarDirectory = root.CreateSubdirectory("src/ClosedXML.ANTLR");
+            File.Copy(Path.Combine(DataDirectory, "FormulaLexer.g4"), Path.Combine(grammarDirectory.FullName, "FormulaLexer.g4"));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Program.RunAsync([root.FullName], new CancellationToken(canceled: true)));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Program_writes_the_tables_into_the_repository()
     {
         var root = Directory.CreateTempSubdirectory();
