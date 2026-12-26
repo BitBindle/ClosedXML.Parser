@@ -163,7 +163,7 @@ BOOK_PREFIX : WORKBOOK_INDEX '!';
 // In name formulas, they are relative to a cell where formula is entered.
 // E.g. bang reference from a name `!B3` in cell C2 references cell E5.
 BANG_REFERENCE
-        : '!' (A1_CELL | A1_SPAN_REFERENCE | REF_CONSTANT | A1_CELL ':' A1_CELL)
+        : '!' (A1_CELL | A1_SPAN_REFERENCE | REF_CONSTANT)
         ;
 
 SHEET_RANGE_PREFIX

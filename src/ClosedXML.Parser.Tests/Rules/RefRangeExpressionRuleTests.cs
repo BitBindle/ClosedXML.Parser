@@ -74,11 +74,76 @@ public class RefRangeExpressionRuleTests
         Assert.Equal(new BinaryNode(BinaryOperation.Range, first, new UnaryNode(UnaryOperation.SpillRange, last)), node);
     }
 
+    [Fact]
+    [Trait("Issue", "68")]
+    public void Spill_after_two_cells_of_bang_reference_applies_to_the_last_cell_in_r1c1()
+    {
+        var first = new BangReferenceNode(new ReferenceArea(new RowCol(ReferenceAxisType.Absolute, 1, ReferenceAxisType.Absolute, 1, R1C1)));
+        var last = new ReferenceNode(new ReferenceArea(new RowCol(ReferenceAxisType.Absolute, 1, ReferenceAxisType.Absolute, 3, R1C1)));
+
+        var node = FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaR1C1("!R1C1:R1C3#", new Ctx(), new F());
+
+        Assert.Equal(new BinaryNode(BinaryOperation.Range, first, new UnaryNode(UnaryOperation.SpillRange, last)), node);
+    }
+
+    [Theory]
+    [Trait("Issue", "68")]
+    [InlineData("!A1:C1")]
+    [InlineData("!A1 : C1")]
+    [InlineData("!A1:\nC1")]
+    public void Bang_reference_with_two_cells_is_an_area(string formula)
+    {
+        var area = new BangReferenceNode(new ReferenceArea(new RowCol(1, 1, A1), new RowCol(1, 3, A1)));
+
+        AssertFormula.SingleNodeParsed(formula, area);
+        AssertFormula.SingleNodeParsed(formula + ":E5", new BinaryNode(BinaryOperation.Range, area, new ReferenceNode(new ReferenceArea(5, 5, A1))));
+    }
+
+    [Theory]
+    [Trait("Issue", "68")]
+    [MemberData(nameof(BangReferencesWithoutArea))]
+    public void Colon_after_bang_reference_can_be_range_operator(string formula, AstNode expectedNode)
+    {
+        AssertFormula.SingleNodeParsed(formula, expectedNode);
+    }
+
+    // The last column or row of the range is not a cell, so it can't have a result with more than one cell.
+    [Theory]
+    [Trait("Issue", "68")]
+    [InlineData("A:C#")]
+    [InlineData("1:3#")]
+    [InlineData("SUM($A:$C #)")]
+    [InlineData("(A:C#)")]
+    [InlineData("!A:C#")]
+    [InlineData("!1:3#")]
+    [InlineData("Sheet1!A:C#")]
+    [InlineData("[1]Sheet1!1:3#")]
+    [InlineData("JAN:DEC!A:C#")]
+    [InlineData("#REF!A:C#")]
+    [InlineData("A1:A:C#")]
+    public void Spill_after_columns_or_rows_is_an_error(string formula)
+    {
+        AssertFormula.CheckParsingErrorContains(formula, "SPILL");
+    }
+
+    [Theory]
+    [Trait("Issue", "68")]
+    [InlineData("C1:C3#")]
+    [InlineData("R2#")]
+    [InlineData("!R1:R3#")]
+    [InlineData("!C#")]
+    public void Spill_after_columns_or_rows_is_an_error_in_r1c1(string formula)
+    {
+        Assert.Throws<ParsingException>(() => FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaR1C1(formula, new Ctx(), new F()));
+    }
+
     [Theory]
     [Trait("Issue", "66")]
     [InlineData("SUM(A1:C1#)")]
     [InlineData("Sheet1!A1:C1 # B2")]
     [InlineData("JAN:DEC!A1:C1#")]
+    [InlineData("!A1:C1#")]
+    [InlineData("SUM(!A1:C3)")]
     public void Copy_keeps_the_spill_after_two_cells(string formula)
     {
         Assert.Equal(formula, FormulaConverter.ToA1(FormulaConverter.ToR1C1(formula, 1, 1), 1, 1));
@@ -95,6 +160,8 @@ public class RefRangeExpressionRuleTests
             yield return new object[] { "Sheet1!A1:C1#", new BinaryNode(BinaryOperation.Range, new SheetReferenceNode("Sheet1", a1), spill) };
             yield return new object[] { "[1]Sheet1!A1:C1#", new BinaryNode(BinaryOperation.Range, new ExternalSheetReferenceNode(1, "Sheet1", a1), spill) };
             yield return new object[] { "JAN:DEC!A1:C1#", new BinaryNode(BinaryOperation.Range, new Reference3DNode("JAN", "DEC", a1), spill) };
+            yield return new object[] { "!A1:C1#", new BinaryNode(BinaryOperation.Range, new BangReferenceNode(a1), spill) };
+            yield return new object[] { "!A1 : C1 #", new BinaryNode(BinaryOperation.Range, new BangReferenceNode(a1), spill) };
             yield return new object[] { "#REF!A1:C1#", new BinaryNode(BinaryOperation.Range, new ValueNode("Error", "#REF!"), spill) };
 
             var b2 = new ReferenceArea(2, 2, A1);
@@ -111,6 +178,19 @@ public class RefRangeExpressionRuleTests
             // The text ` #` is the start of an error, so the two cells are an area.
             var area = new ReferenceNode(new ReferenceArea(new RowCol(1, 1, A1), new RowCol(1, 3, A1)));
             yield return new object[] { "A1:C1 #REF!", new BinaryNode(BinaryOperation.Intersection, area, new ValueNode("Error", "#REF!")) };
+        }
+    }
+
+    public static IEnumerable<object[]> BangReferencesWithoutArea
+    {
+        get
+        {
+            var a1 = new ReferenceArea(1, 1, A1);
+            var columns = new ReferenceArea(new RowCol(ReferenceAxisType.None, 0, ReferenceAxisType.Relative, 1, A1), new RowCol(ReferenceAxisType.None, 0, ReferenceAxisType.Relative, 2, A1));
+            yield return new object[] { "!A:B:A1", new BinaryNode(BinaryOperation.Range, new BangReferenceNode(columns), new ReferenceNode(a1)) };
+            yield return new object[] { "!#REF!:A1", new BinaryNode(BinaryOperation.Range, new ValueNode("Error", "#REF!"), new ReferenceNode(a1)) };
+            yield return new object[] { "!A1:Sheet1!A1", new BinaryNode(BinaryOperation.Range, new BangReferenceNode(a1), new SheetReferenceNode("Sheet1", a1)) };
+            yield return new object[] { "!A1:Name", new BinaryNode(BinaryOperation.Range, new BangReferenceNode(a1), new NameNode("Name")) };
         }
     }
 
