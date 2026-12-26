@@ -249,7 +249,7 @@ public static class NameUtils
         {
             return c switch
             {
-                '\t' or '\n' or '\r' or '"' or '$' or '.' or ';' or '@' or '|' => true,
+                '\t' or '\n' or '\r' or '$' or '.' or '@' or '|' => true,
                 >= '0' and <= '9' => true,
                 >= 'A' and <= 'Z' => true,
                 >= '_' and <= 'z' => true, // _, ` and a-z

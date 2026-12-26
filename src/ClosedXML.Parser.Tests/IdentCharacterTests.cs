@@ -43,9 +43,6 @@ public class IdentCharacterTests
     [InlineData("1.5!A1")]
     [InlineData("$x!A1")]
     [InlineData(".x!A1")]
-    [InlineData("\"x\"!A1")]
-    [InlineData("x\"!A1")]
-    [InlineData("a;b!A1")]
     [InlineData("a@b!A1")]
     [InlineData("a|b!A1")]
     [InlineData("a~b!A1")]
@@ -83,7 +80,6 @@ public class IdentCharacterTests
 
     [Theory]
     [Trait("Issue", "16")]
-    [InlineData("a;b!x")]
     [InlineData("x!a.b")]
     [InlineData("x!\u00A0a")]
     [InlineData("x!\U0001F600")]
@@ -94,7 +90,7 @@ public class IdentCharacterTests
 
     [Theory]
     [Trait("Issue", "16")]
-    [InlineData("a:c;d!A1")] // The last sheet is a sheet prefix
+    [InlineData("a:c|d!A1")] // The last sheet is a sheet prefix
     [InlineData("a:1!A1")]
     [InlineData("a.b:c$d!A1")]
     [InlineData("_a:b!A1")]
@@ -111,6 +107,11 @@ public class IdentCharacterTests
     [InlineData("a?b!A1")]
     [InlineData("\uFFFE!A1")] // A noncharacter
     [InlineData("a;b:c!A1")] // The first sheet of a 3D reference must be a name
+    [InlineData("a:b;c!A1")]
+    [InlineData("a;b!A1")]
+    [InlineData("a;b!x")]
+    [InlineData("\"x\"!A1")]
+    [InlineData("x\"!A1")]
     [InlineData("1a:b!A1")]
     [InlineData("a$b:c!A1")]
     [InlineData("0name")]
@@ -180,6 +181,10 @@ public class IdentCharacterTests
         Assert.False(NameUtils.IsUnquotedSheetName("a\uD800b"));
         Assert.False(NameUtils.IsUnquotedSheetName("\uDC00")); // Unpaired low surrogate
         Assert.True(NameUtils.IsUnquotedSheetName("\uD83D\uDE00"));
+
+        // Excel always quotes a name with one of these chars. In an array, `;"b!` is not a sheet prefix.
+        Assert.False(NameUtils.IsUnquotedSheetName("a;b"));
+        Assert.False(NameUtils.IsUnquotedSheetName("a\"b"));
 
         // The operator `@` can not start a sheet name.
         Assert.True(NameUtils.IsUnquotedSheetName("a@"));

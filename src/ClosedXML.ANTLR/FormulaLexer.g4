@@ -222,14 +222,13 @@ fragment SHEET_NAME_CHARACTER
 
 // The original didn't specify that  various chars, like '!', '(', ')', '{', '}', '#' should
 // not be part of sheet name => chars were removed from the fragment.
+// Excel quotes a name with `"` or `;`. Without the quotes, `;"Data!` in `{"a";"Data!A1"}` is the longest token.
 // Original comment: Must not be operator, ', [, ], \, or ?
 fragment SHEET_NAME_START_CHARACTER
         : '\u0009'
-        | '\u0022' .. '\u0022' // 0020 [space] 0021 ! 0023 # 0025 % 0026 & 0027 ' 0028 ( 0029 ) 002A * 002B + 002C , 002D -
-        | '\u0024'
+        | '\u0024'             // 0020 [space] 0021 ! 0022 " 0023 # 0025 % 0026 & 0027 ' 0028 ( 0029 ) 002A * 002B + 002C , 002D -
         | '\u002E'             // 002F /
-        | '\u0030' .. '\u0039' // 003A :
-        | '\u003B'             // 003C < 003D = 003E > 003F ? 0040 @
+        | '\u0030' .. '\u0039' // 003A : 003B ; 003C < 003D = 003E > 003F ? 0040 @
         | '\u0041' .. '\u005A' // 005B [ 005C \ 005D ] 005E ^
         | '\u005F' .. '\u007A' // 007B {
         | '\u007C'             // 007D }
