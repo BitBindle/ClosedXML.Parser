@@ -20,12 +20,14 @@
   <ItemGroup>
     <ProjectReference Include="..\ClosedXML.ANTLR\ClosedXML.ANTLR.csproj" />
     <ProjectReference Include="..\ClosedXML.Parser.Ast\ClosedXML.Parser.Ast.csproj" />
+    <ProjectReference Include="..\ClosedXML.Parser.LexerGenerator\ClosedXML.Parser.LexerGenerator.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Update="**/*.csv">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="..\ClosedXML.ANTLR\FormulaLexer.g4;..\ClosedXML.Parser\Rolex\Rolex*Dfa.cs" LinkBase="data\lexer" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

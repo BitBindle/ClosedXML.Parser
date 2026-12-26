@@ -42,7 +42,7 @@ The official source of the grammar is [MS-XLSX](https://learn.microsoft.com/en-u
 
 The ANTLR4 grammar in `src/ClosedXML.ANTLR` is the source of truth for the lexer and the parser:
 
-* __Lexer__: Rolex generates a DFA lexer from the ANTLR lexer grammar (see [Generate the lexer](#generate-the-lexer)). It is approximately two times faster than the ANTLR lexer.
+* __Lexer__: `ClosedXML.Parser.LexerGenerator` generates the tables of a DFA lexer from the ANTLR lexer grammar (see [Generate the lexer](#generate-the-lexer)). It is approximately two times faster than the ANTLR lexer.
 * __Parser__: `FormulaParser` is a recursive descent parser. It follows the rules of the ANTLR parser grammar, but it does not use ANTLR at runtime.
 
 ### Performance
@@ -82,29 +82,27 @@ The base branch is `develop`. The CI workflow builds and tests each pull request
 * Some tokens have data for a node, for example `A1_CELL` `C5` gives row 5 and column 3. The `Lexers` folder has test classes for most of these tokens, for example `A1CellTokenTests.cs`.
 * The `Rules` folder has test classes for the parser rules, for example `CellReferenceRuleTests.cs`. Each test class has combinations of the rule, and it compares the result with the AST nodes.
 * `DataSetTests.cs` has the data set tests. Each test parses each formula in `data/<set>/formulas.csv`. The parse must fail for the formulas in the `known-fails.csv` and `invalid-external-cell-reference.csv` files of the set, if the set has them. The parse must not fail for the other formulas. The tests do not check the AST. The CSV files have one column.
-* `AntlrCompatibilityTests.cs` makes sure that the Rolex lexer gives the same tokens as the ANTLR lexer.
+* `AntlrCompatibilityTests.cs` makes sure that the DFA lexer gives the same tokens as the ANTLR lexer.
 
 Use the [vscode-antlr4](https://github.com/mike-lischke/vscode-antlr4/blob/master/doc/grammar-debugging.md) extension to debug the ANTLR grammar.
 
 ### Generate the lexer
 
-[Rolex](https://www.codeproject.com/Articles/5257489/Rolex-Unicode-Enabled-Lexer-Generator-in-Csharp) is a DFA lexer generator with the MIT license. Antlr2Rolex makes a Rolex grammar from the ANTLR grammar, and Rolex makes the DFA.
+The project `ClosedXML.Parser.LexerGenerator` reads the ANTLR grammar of the lexer. It writes one table of a deterministic finite automaton (DFA) for the A1 references and one table for the R1C1 references.
 
-Prepare the Rolex grammars:
+1. Change `src/ClosedXML.ANTLR/FormulaLexer.g4`. The generator reads only the syntax that this file uses. It gives an error for other syntax.
+2. Generate `src/ClosedXML.ANTLR/FormulaLexer.cs` with ANTLR 4.13.1 and the option `-Dlanguage=CSharp`. The tests compare the tokens of the two lexers.
+3. Run the generator in the directory of the repository:
 
-1. Run Antlr2Rolex on `src/ClosedXML.ANTLR/FormulaLexer.g4` with the A1 version. Write the result to `src/ClosedXML.Parser/Rolex/LexerA1.rl`.
-2. Add `/*` at the start of the *Local A1 References* section. This removes `A1_CELL`, `A1_SPAN_REFERENCE` and their fragments.
-3. Remove `/*` at the start of the *Local R1C1 References* section. This section has different tokens for `A1_CELL`, `A1_SPAN_REFERENCE` and their fragments.
-4. Run Antlr2Rolex on `src/ClosedXML.ANTLR/FormulaLexer.g4` with the R1C1 version. Write the result to `src/ClosedXML.Parser/Rolex/LexerR1C1.rl`.
+   ```bash
+   dotnet run --project src/ClosedXML.Parser.LexerGenerator -- .
+   ```
 
-Fix the Rolex generator: Rolex does not read the `\u1234` escape (a Unicode escape with four hex digits) correctly. Add `pc.Advance()` to `_ParseEscapePart` and `_ParseRangeEscapePart` in `FFA.cs`.
+4. Commit the two C# lexers with the grammar: the ANTLR lexer, and the tables `src/ClosedXML.Parser/Rolex/RolexA1Dfa.cs` and `src/ClosedXML.Parser/Rolex/RolexR1C1Dfa.cs`. A test fails if the tables are different from the output of the generator.
 
-Generate the DFA with Rolex:
+The grammar has two sections of local references. The *Local R1C1 References* section is a comment, because ANTLR reads the A1 references. The generator reads this section for the R1C1 table.
 
-```
-Rolex.exe src\ClosedXML.Parser\Rolex\LexerA1.rl /noshared /output src\ClosedXML.Parser\Rolex\RolexA1Dfa.cs /namespace ClosedXML.Parser.Rolex
-Rolex.exe src\ClosedXML.Parser\Rolex\LexerR1C1.rl /noshared /output src\ClosedXML.Parser\Rolex\RolexR1C1Dfa.cs /namespace ClosedXML.Parser.Rolex
-```
+[Rolex](https://www.codeproject.com/Articles/5257489/Rolex-Unicode-Enabled-Lexer-Generator-in-Csharp) made the first tables. The format of the tables and the name of the folder come from it.
 
 ## Resources
 
