@@ -19,6 +19,7 @@ public static class Program
         }
         catch (OperationCanceledException)
         {
+            await Console.Error.WriteLineAsync("The tables can be incomplete. Run the generator again.".AsMemory(), CancellationToken.None);
             return 1;
         }
         catch (FormatException ex)
