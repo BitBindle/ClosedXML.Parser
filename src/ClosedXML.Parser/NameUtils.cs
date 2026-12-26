@@ -210,8 +210,8 @@ public static class NameUtils
 
     /// <summary>
     /// Can a formula contain the text as a sheet name without quotes? The rule is the
-    /// <c>SHEET_NAME</c> fragment of the lexer grammar. The valid characters are tab, LF, CR, <c>"</c>,
-    /// <c>$</c>, <c>.</c>, ASCII digits, <c>;</c>, <c>@</c>, ASCII letters, <c>_</c>, <c>`</c>,
+    /// <c>SHEET_NAME</c> fragment of the lexer grammar. The valid characters are tab, LF, CR,
+    /// <c>$</c>, <c>.</c>, ASCII digits, <c>@</c>, ASCII letters, <c>_</c>, <c>`</c>,
     /// <c>|</c> and each code point from <c>~</c>. An unpaired surrogate, U+FFFE and U+FFFF are
     /// not valid. The first character after the line breaks is not <c>@</c>, because that is an
     /// operator.

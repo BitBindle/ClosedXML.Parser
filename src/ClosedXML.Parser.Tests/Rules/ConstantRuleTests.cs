@@ -118,6 +118,17 @@ public class ConstantRuleTests
     }
 
     [Theory]
+    [InlineData("{\"a\";\"b!c\"}")]
+    [InlineData("{1;\"b!c\"}")]
+    [InlineData("{TRUE;\"b!c\"}")]
+    [Trait("Issue", "70")]
+    public void Array_with_an_exclamation_mark_in_a_text_is_equal_in_both_styles(string formula)
+    {
+        Assert.Equal(formula, FormulaConverter.ToR1C1(formula, 1, 1));
+        Assert.Equal(formula, FormulaConverter.ToA1(formula, 1, 1));
+    }
+
+    [Theory]
     [InlineData("a;b!A1")]
     [InlineData("a\"b!A1")]
     [Trait("Issue", "70")]

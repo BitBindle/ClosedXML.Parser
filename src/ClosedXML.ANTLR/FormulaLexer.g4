@@ -222,7 +222,8 @@ fragment SHEET_NAME_CHARACTER
 
 // The original didn't specify that  various chars, like '!', '(', ')', '{', '}', '#' should
 // not be part of sheet name => chars were removed from the fragment.
-// Excel quotes a name with `"` or `;`. Without the quotes, `;"Data!` in `{"a";"Data!A1"}` is the longest token.
+// Excel quotes a name with `"` or `;`. If the fragment had these chars, `;"Data!` in `{"a";"Data!A1"}` would be
+// the longest token.
 // Original comment: Must not be operator, ', [, ], \, or ?
 fragment SHEET_NAME_START_CHARACTER
         : '\u0009'

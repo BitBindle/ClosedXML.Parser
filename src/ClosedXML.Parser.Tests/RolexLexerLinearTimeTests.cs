@@ -4,7 +4,7 @@ using ClosedXML.Parser.Rolex;
 namespace ClosedXML.Parser.Tests;
 
 /// <summary>
-/// Some tokens, for example <c>1</c> and <c>;</c>, are also characters of a sheet name. After such a
+/// Some tokens, for example <c>1</c> and <c>@</c>, are also characters of a sheet name. After such a
 /// token, the lexer looks for the <c>!</c> after a sheet name. The lexer must not read the same text
 /// again for each token, because a formula from a file can then make the parser slow.
 /// </summary>
@@ -42,13 +42,15 @@ public class RolexLexerLinearTimeTests
 
     [Theory]
     [Trait("Issue", "45")]
-    [InlineData(";;;;A1")] // The scan for a sheet name fails at the end of the text.
-    [InlineData(";;;;A1+;;B2")] // The second operand has a new scan for a sheet name.
-    [InlineData(";;+;;Sheet!A1")] // The first scan fails, but the second scan finds a sheet name.
-    [InlineData(";;:;;Sheet!A1")] // The colon stops the first scan, and the sheet name starts after it.
-    [InlineData("A:;;;A1")] // The scan for a sheet range fails, then the scan for a sheet name fails.
-    [InlineData("A:;;;!A1")] // The sheet range has the characters of the semicolon token.
-    [InlineData("[1];;;A1")] // The scan for a sheet name starts after a workbook index.
+    [InlineData("1@1@A1")] // The scan for a sheet name fails at the end of the text.
+    [InlineData("1@1@A1+1@B2")] // The second operand has a new scan for a sheet name.
+    [InlineData("1@1+1@Sheet!A1")] // The first scan fails, but the second scan finds a sheet name.
+    [InlineData("1@1:1@Sheet!A1")] // The colon stops the first scan, and the sheet name starts after it.
+    [InlineData("A:1@1@A1")] // The scan for a sheet range fails, then the scan for a sheet name fails.
+    [InlineData("A:1@1@!A1")] // The sheet range has the characters of a number.
+    [InlineData("[1]1@1@A1")] // The scan for a sheet name starts after a workbook index.
+    [InlineData(";;;;A1")] // A semicolon is not a part of a sheet name.
+    [InlineData(";;:;;Sheet!A1")]
     [InlineData("@@@@A1")] // A sheet name does not start with the intersection operator.
     [InlineData("@@@@A1+@@B2")]
     [InlineData("@@+@@Sheet!A1")]
@@ -72,16 +74,16 @@ public class RolexLexerLinearTimeTests
     public void Failed_sheet_name_scan_can_contain_code_point_of_two_chars()
     {
         // The ANTLR lexer counts code points and the Rolex lexer counts chars, so the test has the expected tokens.
-        var tokens = RolexLexer.GetTokensA1("@@\uD83D\uDE00;@");
+        var tokens = RolexLexer.GetTokensA1("1@\uD83D\uDE00@2");
 
         Assert.Equal(
             new[]
             {
-                new Token(Token.INTERSECT, 0, 1),
+                new Token(Token.NUMERICAL_CONSTANT, 0, 1),
                 new Token(Token.INTERSECT, 1, 1),
                 new Token(Token.NAME, 2, 2),
-                new Token(Token.SEMICOLON, 4, 1),
-                new Token(Token.INTERSECT, 5, 1),
+                new Token(Token.INTERSECT, 4, 1),
+                new Token(Token.NUMERICAL_CONSTANT, 5, 1),
                 Token.EofSymbol(6),
             },
             tokens);
