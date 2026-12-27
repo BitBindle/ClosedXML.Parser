@@ -43,6 +43,10 @@ public class NameReferenceRuleTests
     [InlineData("SomeName", "[1]!SomeName")]
     [InlineData("EURUSD,BID", "[1]!'EURUSD,BID'")]
     [InlineData("It's", "[1]!'It''s'")]
+    [InlineData("'abc", "[1]!'''abc'")]
+    [InlineData("a/b", "[1]!'a/b'")]
+    [InlineData("NG:F", "[1]!'NG:F'")]
+    [InlineData("a[b]", "[1]!'a[b]'")]
     public void Display_string_of_external_name_has_the_necessary_quotes(string name, string expected)
     {
         Assert.Equal(expected, new ExternalNameNode(1, name).GetDisplayString(ReferenceStyle.A1));
