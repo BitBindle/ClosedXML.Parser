@@ -145,12 +145,50 @@ public class NameUtilsTests
     [InlineData("ABCD1")]
     [InlineData("Q3Sales")]
     [InlineData("RCX")]
-    [InlineData("R1C1R")]
     [InlineData("CR")]
     [InlineData("Sheet1")]
     public void Name_that_is_not_reference_should_not_be_quoted(string sheetName)
     {
         Assert.False(NameUtils.ShouldQuote(sheetName));
+    }
+
+    /// <summary>
+    /// Results of Excel 16 for Windows. The function ADDRESS and the formulas after a rename of a sheet write the names.
+    /// </summary>
+    [Theory]
+    [InlineData("R2D2", true)]
+    [InlineData("C3PO", true)]
+    [InlineData("C1R1_", true)]
+    [InlineData("R1_", true)]
+    [InlineData("A01", true)]
+    [InlineData("FY2024", true)]
+    [InlineData("A1.B2", true)]
+    [InlineData("A1..B2", true)]
+    [InlineData("A1.B2.A1", true)]
+    [InlineData("A1.B2.R1C2", true)]
+    [InlineData("A1.B2..R1C1", true)]
+    [InlineData("R1.R1C1", true)]
+    [InlineData("C2.R1C1", true)]
+    [InlineData("R1.R2C2", false)]
+    [InlineData("R1..R1C1", false)]
+    [InlineData("R1048577.R1C1", false)]
+    [InlineData("C16385.R1C1", false)]
+    [InlineData("RR", false)]
+    [InlineData("CC", false)]
+    [InlineData("A1B", false)]
+    [InlineData("A1.5", false)]
+    [InlineData("A_1", false)]
+    [InlineData("XFD1048577", false)]
+    // The next names are not recorded. They follow the same rule.
+    [InlineData("R1C1R", true)]
+    [InlineData("rc2x", true)]
+    [InlineData("R0x", false)]
+    [InlineData("RC16385x", false)]
+    [InlineData("A1.B2.R1C1", false)]
+    [InlineData("A1.", false)]
+    public void Name_that_starts_with_reference_has_quotes_as_in_excel(string sheetName, bool shouldBeQuoted)
+    {
+        Assert.Equal(shouldBeQuoted, NameUtils.ShouldQuote(sheetName));
     }
 
     [Fact]

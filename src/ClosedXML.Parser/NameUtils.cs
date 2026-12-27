@@ -61,6 +61,8 @@ public static class NameUtils
     /// though it can be non-first character.
     /// A name that reads as an A1 or R1C1 reference, for example <c>Q3</c> or <c>RC</c>,
     /// also needs quotes. Without the quotes, the formula refers to a cell or is not valid.
+    /// Excel also quotes a name that only starts with an R1C1 reference, for example <c>R2D2</c>.
+    /// A period between two cells, for example in <c>A1.B2</c>, reads as a range.
     /// Excel also quotes <c>TRUE</c> and <c>FALSE</c>, because they are logical values.
     /// </remarks>
     /// <param name="name">The name. Must be at least 1 char long.</param>
@@ -68,7 +70,7 @@ public static class NameUtils
     /// <exception cref="ArgumentException">If name is empty.</exception>
     public static bool ShouldQuote(ReadOnlySpan<char> name)
     {
-        return HasCharacterThatNeedsQuotes(name) || IsA1Reference(name) || IsR1C1Reference(name) || IsLogical(name);
+        return HasCharacterThatNeedsQuotes(name) || IsA1Reference(name) || IsA1Range(name) || StartsWithR1C1Reference(name) || IsLogical(name);
     }
 
     private static bool IsLogical(ReadOnlySpan<char> name)
@@ -141,6 +143,46 @@ public static class NameUtils
 
         return letterCount > 0 && column <= RowCol.MaxCol && IsNumberInRange(name.Slice(letterCount), 1, RowCol.MaxRow);
     }
+
+    /// <summary>
+    /// Does the name start with two cells that have only periods between them, for example <c>A1.B2</c>?
+    /// The end <c>.R1C1</c> is an exception of Excel.
+    /// </summary>
+    private static bool IsA1Range(ReadOnlySpan<char> name)
+    {
+        var period = name.IndexOf('.');
+        if (period <= 0 || !IsA1Reference(name[..period]))
+            return false;
+
+        var lastCell = name[period..].TrimStart('.');
+        var end = lastCell.IndexOf('.');
+        return end < 0 ? IsA1Reference(lastCell) : IsA1Reference(lastCell[..end]) && !StartsWithR1C1End(lastCell[end..]);
+    }
+
+    /// <summary>
+    /// Does the name start with an R1C1 reference to a row or a column? The text after the number has no effect,
+    /// for example in <c>R2D2</c> or <c>R1_</c>. Only a period makes the number a part of a name.
+    /// </summary>
+    private static bool StartsWithR1C1Reference(ReadOnlySpan<char> name)
+    {
+        if (IsR1C1Reference(name))
+            return true;
+
+        var isRow = name[0] is 'R' or 'r';
+        if (!isRow && name[0] is not ('C' or 'c'))
+            return false;
+
+        // The row has no number in RC1.
+        var hasColumnOnly = !isRow || (name.Length > 1 && name[1] is 'C' or 'c');
+        var start = isRow && hasColumnOnly ? 2 : 1;
+        var end = SkipDigits(name, start);
+        if (!IsNumberInRange(name[start..end], 1, hasColumnOnly ? RowCol.MaxCol : RowCol.MaxRow))
+            return false;
+
+        return end == name.Length || name[end] != '.' || StartsWithR1C1End(name[end..]);
+    }
+
+    private static bool StartsWithR1C1End(ReadOnlySpan<char> text) => text.StartsWith(".R1C1", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Does the name read as an R1C1 reference, for example <c>R</c>, <c>C</c>, <c>RC</c>,
