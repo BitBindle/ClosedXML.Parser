@@ -683,6 +683,16 @@ internal static class TokenParser
         return c is ' ' or '\n' or '\r';
     }
 
+    /// <summary>
+    /// Parse token <see cref="Token.QUOTED_NAME"/>.
+    /// </summary>
+    /// <returns>The text between the quotes. Two apostrophes in the token are one apostrophe in the name.</returns>
+    internal static ReadOnlySpan<char> ParseQuotedName(ReadOnlySpan<char> input)
+    {
+        var name = input[1..^1];
+        return name.Contains('\'') ? name.ToString().Replace("''", "'") : name;
+    }
+
     internal static int ParseBookPrefix(ReadOnlySpan<char> input)
     {
         ExtractWorkbookIndex(input, out var index);

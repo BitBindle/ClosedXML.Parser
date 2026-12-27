@@ -542,6 +542,21 @@ INTRA_TABLE_REFERENCE
         | '[' SIMPLE_COLUMN_NAME? ']'
         ;
 
+/* ------------------------------ Quoted name ------------------------------ */
+
+/*
+ * The name of an item of a DDE or OLE link, e.g. `[1]!'EURUSD,BID'`. It is not in the original grammar. Excel quotes an item name with
+ * characters that a NAME can't have. The other program defines the item names, so each character is possible.
+ */
+QUOTED_NAME
+        : TICK (TICK TICK | QUOTED_NAME_CHARACTER)+ TICK
+        ;
+
+fragment QUOTED_NAME_CHARACTER
+        : '\u0001' .. '\u0026'
+        | '\u0028' .. '\u{10FFFF}'
+        ;
+
 fragment INNER_REFERENCE
         : KEYWORD_LIST
         | (KEYWORD_LIST SPACED_COMMA)? COLUMN_RANGE

@@ -290,11 +290,11 @@ public class CopyVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, Mod
     /// <inheritdoc />
     public virtual TransformedSymbol ExternalName(ModContext ctx, SymbolRange range, int workbookIndex, ReadOnlySpan<char> name)
     {
-        var sb = new StringBuilder(BOOK_PREFIX_LEN + SHEET_SEPARATOR_LEN + name.Length);
+        var sb = new StringBuilder(BOOK_PREFIX_LEN + SHEET_SEPARATOR_LEN + name.Length + QUOTE_RESERVE);
         var nodeText = sb
             .AppendBookIndex(workbookIndex)
             .AppendReferenceSeparator()
-            .Append(name)
+            .AppendExternalName(name)
             .ToString();
         return ToSymbol(ctx, range, nodeText);
     }
