@@ -201,6 +201,22 @@ public class NameUtilsTests
         Assert.Equal(shouldBeQuoted, NameUtils.ShouldQuote(sheetName));
     }
 
+    [Theory]
+    [InlineData("R000C1")]
+    [InlineData("R0C01")]
+    [InlineData("R1048577C16384")]
+    [InlineData("C16385x")]
+    [InlineData("C0")]
+    [InlineData("A1.B2.R1C1")]
+    public void Name_without_quotes_is_a_sheet_name_in_both_reference_styles(string sheetName)
+    {
+        Assert.False(NameUtils.ShouldQuote(sheetName));
+
+        var formulaR1C1 = FormulaConverter.ToR1C1($"{sheetName}!B3", 1, 1);
+        Assert.Equal($"{sheetName}!R[2]C[1]", formulaR1C1);
+        Assert.Equal($"{sheetName}!B3", FormulaConverter.ToA1(formulaR1C1, 1, 1));
+    }
+
     [Fact]
     public void Empty_name_is_not_valid_sheet_name()
     {
