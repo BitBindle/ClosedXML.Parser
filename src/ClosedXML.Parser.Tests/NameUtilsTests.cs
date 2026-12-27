@@ -145,12 +145,105 @@ public class NameUtilsTests
     [InlineData("ABCD1")]
     [InlineData("Q3Sales")]
     [InlineData("RCX")]
-    [InlineData("R1C1R")]
     [InlineData("CR")]
     [InlineData("Sheet1")]
     public void Name_that_is_not_reference_should_not_be_quoted(string sheetName)
     {
         Assert.False(NameUtils.ShouldQuote(sheetName));
+    }
+
+    /// <summary>
+    /// Results of Excel 16 for Windows. The function ADDRESS and the formulas after a rename of a sheet write the names.
+    /// </summary>
+    [Theory]
+    [InlineData("R2D2", true)]
+    [InlineData("C3PO", true)]
+    [InlineData("C1R1_", true)]
+    [InlineData("R1_", true)]
+    [InlineData("A01", true)]
+    [InlineData("FY2024", true)]
+    [InlineData("A1.B2.A1", true)]
+    [InlineData("A1.B2.R1C2", true)]
+    [InlineData("A1.B2..R1C1", true)]
+    [InlineData("R1.R1C1", true)]
+    [InlineData("C2.R1C1", true)]
+    [InlineData("R01C1", true)]
+    [InlineData("R1048576C1048577", true)]
+    [InlineData("RC16385", true)]
+    [InlineData("R000C1", false)]
+    [InlineData("R00C0", false)]
+    [InlineData("R00C999999999999999999", false)]
+    [InlineData("R0C01", false)]
+    [InlineData("R1048577C16384", false)]
+    [InlineData("A1.B2.R1C1", false)]
+    [InlineData("A1.B2.R1C1foo", false)]
+    [InlineData("R1.R1C1foo", true)]
+    [InlineData("R1.R2C2", false)]
+    [InlineData("R1..R1C1", false)]
+    [InlineData("R1048577.R1C1", false)]
+    [InlineData("C16385.R1C1", false)]
+    [InlineData("RR", false)]
+    [InlineData("CC", false)]
+    [InlineData("A1B", false)]
+    [InlineData("A1.5", false)]
+    [InlineData("A_1", false)]
+    [InlineData("XFD1048577", false)]
+    [InlineData("A1.X1", true)]
+    [InlineData("A1..X1", true)]
+    [InlineData("A1...X1", true)]
+    public void Name_that_starts_with_reference_has_quotes_as_in_excel(string sheetName, bool shouldBeQuoted)
+    {
+        Assert.Equal(shouldBeQuoted, NameUtils.ShouldQuote(sheetName));
+    }
+
+    /// <summary>
+    /// The results of Excel for these names are not recorded. The names C0 and RC0 have quotes for the R1C1 lexer.
+    /// </summary>
+    [Theory]
+    [InlineData("C0", true)]
+    [InlineData("rc0", true)]
+    [InlineData("C00", false)]
+    [InlineData("R0", false)]
+    [InlineData("R1C1R", true)]
+    [InlineData("rc2x", true)]
+    [InlineData("R0x", false)]
+    [InlineData("RC16385x", false)]
+    [InlineData("A1.", false)]
+    public void Name_that_starts_with_reference_has_quotes_by_the_same_rule(string sheetName, bool shouldBeQuoted)
+    {
+        Assert.Equal(shouldBeQuoted, NameUtils.ShouldQuote(sheetName));
+    }
+
+    [Theory]
+    [InlineData("R000C1")]
+    [InlineData("R0C01")]
+    [InlineData("R1048577C16384")]
+    [InlineData("C16385x")]
+    [InlineData("C00")]
+    [InlineData("R0")]
+    [InlineData("R0C")]
+    [InlineData("A1.B2.R1C1")]
+    public void Name_without_quotes_is_a_sheet_name_in_both_reference_styles(string sheetName)
+    {
+        Assert.False(NameUtils.ShouldQuote(sheetName));
+
+        var formulaR1C1 = FormulaConverter.ToR1C1($"{sheetName}!B3", 1, 1);
+        Assert.Equal($"{sheetName}!R[2]C[1]", formulaR1C1);
+        Assert.Equal($"{sheetName}!B3", FormulaConverter.ToA1(formulaR1C1, 1, 1));
+
+        var span = FormulaConverter.ToR1C1($"SUM({sheetName}:Y!A1,X:{sheetName}!A1)", 1, 1);
+        Assert.Equal($"SUM({sheetName}:Y!RC,X:{sheetName}!RC)", span);
+        Assert.Equal($"SUM({sheetName}:Y!A1,X:{sheetName}!A1)", FormulaConverter.ToA1(span, 1, 1));
+    }
+
+    [Theory]
+    [InlineData("C0")]
+    [InlineData("RC0")]
+    public void Name_that_the_lexer_reads_as_a_reference_stays_a_sheet_of_a_3D_reference(string sheetName)
+    {
+        var span = FormulaConverter.ToR1C1($"SUM('{sheetName}:Y'!A1)", 1, 1);
+        Assert.Equal($"SUM('{sheetName}:Y'!RC)", span);
+        Assert.Equal($"SUM('{sheetName}:Y'!A1)", FormulaConverter.ToA1(span, 1, 1));
     }
 
     [Fact]

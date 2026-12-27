@@ -289,7 +289,7 @@ public class CopyVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, Mod
 
     /// <inheritdoc />
     /// <remarks>
-    /// The method keeps the quotes of the name. It adds quotes to a name that is a reference in A1 or in R1C1, for example <c>[1]!R1C1</c>.
+    /// The method keeps the quotes of the name. It adds the quotes of <see cref="NameUtils.ShouldQuote"/> to a different name, for example in <c>[1]!'R1C1'</c>.
     /// </remarks>
     public virtual TransformedSymbol ExternalName(ModContext ctx, SymbolRange range, int workbookIndex, ReadOnlySpan<char> name)
     {
