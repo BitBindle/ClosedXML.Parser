@@ -178,6 +178,10 @@ public static class NameUtils
         if (start == name.Length)
             return true;
 
+        // The R1C1 lexer reads C0 and RC0 as references, so a 3D reference with this first sheet needs the quotes.
+        if (hasColumnOnly && name[start..] is "0")
+            return true;
+
         var end = SkipDigits(name, start);
         if (!IsNumberInRange(name[start..end], 1, hasColumnOnly ? RowCol.MaxCol : RowCol.MaxRow))
             return false;

@@ -162,8 +162,6 @@ public class NameUtilsTests
     [InlineData("R1_", true)]
     [InlineData("A01", true)]
     [InlineData("FY2024", true)]
-    [InlineData("A1.B2", true)]
-    [InlineData("A1..B2", true)]
     [InlineData("A1.B2.A1", true)]
     [InlineData("A1.B2.R1C2", true)]
     [InlineData("A1.B2..R1C1", true)]
@@ -190,7 +188,13 @@ public class NameUtilsTests
     [InlineData("A1.5", false)]
     [InlineData("A_1", false)]
     [InlineData("XFD1048577", false)]
-    // The next names are not recorded. They follow the same rule.
+    // The next names are not recorded. They follow the same rule. The names C0 and RC0 have quotes for the R1C1 lexer.
+    [InlineData("A1.B2", true)]
+    [InlineData("A1..B2", true)]
+    [InlineData("C0", true)]
+    [InlineData("rc0", true)]
+    [InlineData("C00", false)]
+    [InlineData("R0", false)]
     [InlineData("R1C1R", true)]
     [InlineData("rc2x", true)]
     [InlineData("R0x", false)]
@@ -206,7 +210,9 @@ public class NameUtilsTests
     [InlineData("R0C01")]
     [InlineData("R1048577C16384")]
     [InlineData("C16385x")]
-    [InlineData("C0")]
+    [InlineData("C00")]
+    [InlineData("R0")]
+    [InlineData("R0C")]
     [InlineData("A1.B2.R1C1")]
     public void Name_without_quotes_is_a_sheet_name_in_both_reference_styles(string sheetName)
     {
@@ -215,6 +221,20 @@ public class NameUtilsTests
         var formulaR1C1 = FormulaConverter.ToR1C1($"{sheetName}!B3", 1, 1);
         Assert.Equal($"{sheetName}!R[2]C[1]", formulaR1C1);
         Assert.Equal($"{sheetName}!B3", FormulaConverter.ToA1(formulaR1C1, 1, 1));
+
+        var span = FormulaConverter.ToR1C1($"SUM({sheetName}:Y!A1,X:{sheetName}!A1)", 1, 1);
+        Assert.Equal($"SUM({sheetName}:Y!RC,X:{sheetName}!RC)", span);
+        Assert.Equal($"SUM({sheetName}:Y!A1,X:{sheetName}!A1)", FormulaConverter.ToA1(span, 1, 1));
+    }
+
+    [Theory]
+    [InlineData("C0")]
+    [InlineData("RC0")]
+    public void Name_that_the_lexer_reads_as_a_reference_stays_a_sheet_of_a_3D_reference(string sheetName)
+    {
+        var span = FormulaConverter.ToR1C1($"SUM('{sheetName}:Y'!A1)", 1, 1);
+        Assert.Equal($"SUM('{sheetName}:Y'!RC)", span);
+        Assert.Equal($"SUM('{sheetName}:Y'!A1)", FormulaConverter.ToA1(span, 1, 1));
     }
 
     [Fact]
