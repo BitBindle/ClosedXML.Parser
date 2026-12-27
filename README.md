@@ -59,7 +59,6 @@ The primary goal is to parse the formulas in a file, not the formulas that a use
 Thus:
 
 * An external reference must use the index of an external file, for example `[5]`.
-* Other formula grammars, for example `[1]!'Some name in external wb'`, are out of scope.
 
 The maximum of nesting levels depends on the stack of the thread. If the stack does not have sufficient space for the next level, the parser throws `ParsingException`. The runtime keeps the last 128 KB of the stack free, so a thread with a stack of 1 MB or more parses much more than the 64 nesting levels of Excel.
 
@@ -81,7 +80,7 @@ The base branch is `develop`. The CI workflow builds and tests each pull request
 
 * Some tokens have data for a node, for example `A1_CELL` `C5` gives row 5 and column 3. The `Lexers` folder has test classes for most of these tokens, for example `A1CellTokenTests.cs`.
 * The `Rules` folder has test classes for the parser rules, for example `CellReferenceRuleTests.cs`. Each test class has combinations of the rule, and it compares the result with the AST nodes.
-* `DataSetTests.cs` has the data set tests. Each test parses each formula in `data/<set>/formulas.csv`. The parse must fail for the formulas in the `known-fails.csv` and `invalid-external-cell-reference.csv` files of the set, if the set has them. The parse must not fail for the other formulas. The tests do not check the AST. The CSV files have one column.
+* `DataSetTests.cs` has the data set tests. Each test parses each formula in `data/<set>/formulas.csv`. The parse must fail for the formulas in the `known-fails.csv` file of the set, if the set has it. The parse must not fail for the other formulas. The tests do not check the AST. The CSV files have one column.
 * `AntlrCompatibilityTests.cs` makes sure that the DFA lexer gives the same tokens as the ANTLR lexer.
 
 Use the [vscode-antlr4](https://github.com/mike-lischke/vscode-antlr4/blob/master/doc/grammar-debugging.md) extension to debug the ANTLR grammar.

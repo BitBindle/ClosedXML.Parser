@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Text;
+using ClosedXML.Parser.Rolex;
 
 namespace ClosedXML.Parser;
 
@@ -36,6 +37,18 @@ internal static class StringBuilderExtensions
             .AppendBookIndex(workbookIndex)
             .AppendSheetReference(sheetName);
     }
+
+    /// <summary>
+    /// Append a name from a different workbook, or the name of an item of a DDE or OLE link. An item can have each character, so it can
+    /// need quotes, for example <c>'EURUSD,BID'</c>.
+    /// </summary>
+    public static StringBuilder AppendExternalName(this StringBuilder sb, ReadOnlySpan<char> name, bool hasQuotes)
+    {
+        return hasQuotes || !RolexLexer.IsName(name)
+            ? sb.Append('\'').AppendEscapedSheetName(name).Append('\'')
+            : sb.Append(name);
+    }
+
     public static StringBuilder AppendEscapedSheetName(this StringBuilder sb, ReadOnlySpan<char> sheetName)
     {
         var startIndex = sb.Length;

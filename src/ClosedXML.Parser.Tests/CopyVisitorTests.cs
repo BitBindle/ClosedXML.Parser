@@ -26,6 +26,22 @@ public class CopyVisitorTests
         AssertChangesA1(formula, new CopyVisitor(), formula);
     }
 
+    // The text `R1C1` is a reference in the R1C1 notation, so the visitor also writes quotes for it.
+    [Theory]
+    [Trait("Issue", "73")]
+    [InlineData("[1]!name+1", "EURUSD", "[1]!EURUSD+1")]
+    [InlineData("[1]!name+1", "EURUSD,BID", "[1]!'EURUSD,BID'+1")]
+    [InlineData("[1]!name+1", "It's", "[1]!'It''s'+1")]
+    [InlineData("[1]!name+1", "R1C1", "[1]!'R1C1'+1")]
+    [InlineData("[1]!R1C1+1", "R1C1", "[1]!'R1C1'+1")]
+    [InlineData("[1]!name+1", "Price\u00A0USD", "[1]!'Price\u00A0USD'+1")]
+    [InlineData("[1]!Price\u00A0USD+1", "Price\u00A0USD", "[1]!Price\u00A0USD+1")]
+    [InlineData("[1]!'a b'+1", "EURUSD", "[1]!'EURUSD'+1")]
+    public void New_name_of_an_item_gets_the_necessary_quotes(string formula, string newName, string expected)
+    {
+        Assert.Equal(expected, FormulaConverter.ModifyA1(formula, "Sheet", 1, 1, new RenameItemVisitor(newName)));
+    }
+
     [Theory]
     [Trait("Issue", "54")]
     [Trait("Issue", "55")]
@@ -378,6 +394,14 @@ public class CopyVisitorTests
         {
             LastOperand = ctx.Formula.Substring(range.Start, range.Length);
             return base.ExternalSheetReference(ctx, range, workbookIndex, sheet, reference);
+        }
+    }
+
+    private sealed class RenameItemVisitor(string newName) : CopyVisitor
+    {
+        public override TransformedSymbol ExternalName(ModContext ctx, SymbolRange range, int workbookIndex, ReadOnlySpan<char> name)
+        {
+            return base.ExternalName(ctx, range, workbookIndex, newName);
         }
     }
 

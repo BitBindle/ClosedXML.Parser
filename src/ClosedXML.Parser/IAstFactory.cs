@@ -316,7 +316,10 @@ public interface IAstFactory<TScalarValue, TNode, in TContext>
     /// <param name="context">User supplied context for parsing a tree that is an argument of a parsing method.</param>
     /// <param name="range"></param>
     /// <param name="workbookIndex">Id of an external workbook. The actual path to the file is in workbook part, <c>externalReferences</c> tag.</param>
-    /// <param name="name">Name from a workbook. It can be defined name or a name of a table.</param>
+    /// <param name="name">
+    /// Name from a workbook. It can be defined name or a name of a table. If the external workbook is a DDE or OLE link, it is the name of
+    /// an item. The formula can have an item in quotes, for example <c>[1]!'EURUSD,BID'</c>. The parameter is the name without the quotes.
+    /// </param>
     TNode ExternalName(TContext context, SymbolRange range, int workbookIndex, ReadOnlySpan<char> name);
 
     /// <summary>

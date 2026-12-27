@@ -771,6 +771,13 @@ public class FormulaParser<TScalarValue, TNode, TContext>
                     var bookPrefix = TokenParser.ParseBookPrefix(GetCurrentToken());
                     Consume();
                     var externalName = GetCurrentToken();
+                    if (_la == Token.QUOTED_NAME)
+                    {
+                        Consume();
+                        var itemName = TokenParser.ParseQuotedName(externalName);
+                        return _factory.ExternalName(_context, new SymbolRange(start, _tokenSource.StartIndex), bookPrefix, itemName);
+                    }
+
                     Match(Token.NAME);
                     if (_la == Token.INTRA_TABLE_REFERENCE)
                     {

@@ -252,7 +252,26 @@ public class FormulaConverterToR1C1Tests
 
     [Theory]
     [InlineData("[4]!defined_name", 1, 1, "[4]!defined_name")]
+    [InlineData("[4]!\\a.b?1", 1, 1, "[4]!\\a.b?1")]
     public void ExternalName(string a1, int row, int col, string r1c1)
+    {
+        Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, row, col));
+    }
+
+    [Theory]
+    [Trait("Issue", "73")]
+    [InlineData("[4]!'EURUSD,BID'", 1, 1, "[4]!'EURUSD,BID'")]
+    [InlineData("[4]!'''CB03 Govt,<CUSIP>'''", 1, 1, "[4]!'''CB03 Govt,<CUSIP>'''")]
+    [InlineData("[4]!'A1'", 1, 1, "[4]!'A1'")] // Without the quotes, the text is a reference.
+    [InlineData("[4]!'R1C1'", 1, 1, "[4]!'R1C1'")]
+    [InlineData("[4]!'TRUE'", 1, 1, "[4]!'TRUE'")]
+    [InlineData("[4]!'SomeName'", 1, 1, "[4]!'SomeName'")]
+    [InlineData("[4]!'Price\u00A0USD'", 1, 1, "[4]!'Price\u00A0USD'")]
+    [InlineData("[4]!'\U0001F600'", 1, 1, "[4]!'\U0001F600'")]
+    [InlineData("[4]!'abc' [a]", 1, 1, "[4]!'abc' [a]")]
+    [InlineData("[4]!'1'+A1", 1, 1, "[4]!'1'+RC")]
+    [InlineData("[4]!R1C1", 1, 1, "[4]!'R1C1'")]
+    public void ExternalNameWithQuotes(string a1, int row, int col, string r1c1)
     {
         Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, row, col));
     }

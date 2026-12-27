@@ -233,6 +233,7 @@ arg_atom_expression
 name_reference
         : NAME                                                                 // local name
         | (SINGLE_SHEET_PREFIX | BOOK_PREFIX) NAME                             // external name
+        | BOOK_PREFIX QUOTED_NAME                                              // item of a DDE or OLE link
         ;
 
 /* -------------------------- Structure reference -------------------------- */

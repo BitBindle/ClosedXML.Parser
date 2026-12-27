@@ -64,6 +64,20 @@ internal class RolexLexer
         return count;
     }
 
+    /// <summary>
+    /// Is the text a <see cref="Token.NAME"/> token in a formula with A1 references and in a formula with R1C1 references?
+    /// </summary>
+    public static bool IsName(ReadOnlySpan<char> text)
+    {
+        return IsName(text, RolexA1Dfa.DfaTable) && IsName(text, RolexR1C1Dfa.DfaTable);
+
+        static bool IsName(ReadOnlySpan<char> text, DfaEntry[] dfaTable)
+        {
+            var failedLoop = FailedLoop.None;
+            return !text.IsEmpty && GetToken(text, 0, dfaTable, ref failedLoop) == (Token.NAME, text.Length);
+        }
+    }
+
     private static List<Token> GetTokens(ReadOnlySpan<char> formula, DfaEntry[] lexerDfa)
     {
         var tokens = new List<Token>(GetInitialCapacity(formula.Length));
