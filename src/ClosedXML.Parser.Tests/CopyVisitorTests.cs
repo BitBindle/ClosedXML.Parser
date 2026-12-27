@@ -34,6 +34,8 @@ public class CopyVisitorTests
     [InlineData("[1]!name+1", "It's", "[1]!'It''s'+1")]
     [InlineData("[1]!name+1", "R1C1", "[1]!'R1C1'+1")]
     [InlineData("[1]!R1C1+1", "R1C1", "[1]!'R1C1'+1")]
+    [InlineData("[1]!name+1", "R2D2", "[1]!'R2D2'+1")]
+    [InlineData("[1]!name+1", "R0C01", "[1]!R0C01+1")]
     [InlineData("[1]!name+1", "Price\u00A0USD", "[1]!'Price\u00A0USD'+1")]
     [InlineData("[1]!Price\u00A0USD+1", "Price\u00A0USD", "[1]!Price\u00A0USD+1")]
     [InlineData("[1]!'a b'+1", "EURUSD", "[1]!'EURUSD'+1")]

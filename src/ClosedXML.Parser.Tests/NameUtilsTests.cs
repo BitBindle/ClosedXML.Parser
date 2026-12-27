@@ -188,9 +188,18 @@ public class NameUtilsTests
     [InlineData("A1.5", false)]
     [InlineData("A_1", false)]
     [InlineData("XFD1048577", false)]
-    // The next names are not recorded. They follow the same rule. The names C0 and RC0 have quotes for the R1C1 lexer.
-    [InlineData("A1.B2", true)]
-    [InlineData("A1..B2", true)]
+    [InlineData("A1.X1", true)]
+    [InlineData("A1..X1", true)]
+    [InlineData("A1...X1", true)]
+    public void Name_that_starts_with_reference_has_quotes_as_in_excel(string sheetName, bool shouldBeQuoted)
+    {
+        Assert.Equal(shouldBeQuoted, NameUtils.ShouldQuote(sheetName));
+    }
+
+    /// <summary>
+    /// The results of Excel for these names are not recorded. The names C0 and RC0 have quotes for the R1C1 lexer.
+    /// </summary>
+    [Theory]
     [InlineData("C0", true)]
     [InlineData("rc0", true)]
     [InlineData("C00", false)]
@@ -200,7 +209,7 @@ public class NameUtilsTests
     [InlineData("R0x", false)]
     [InlineData("RC16385x", false)]
     [InlineData("A1.", false)]
-    public void Name_that_starts_with_reference_has_quotes_as_in_excel(string sheetName, bool shouldBeQuoted)
+    public void Name_that_starts_with_reference_has_quotes_by_the_same_rule(string sheetName, bool shouldBeQuoted)
     {
         Assert.Equal(shouldBeQuoted, NameUtils.ShouldQuote(sheetName));
     }
