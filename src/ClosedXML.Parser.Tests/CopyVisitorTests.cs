@@ -33,6 +33,9 @@ public class CopyVisitorTests
     [InlineData("[1]!name+1", "EURUSD,BID", "[1]!'EURUSD,BID'+1")]
     [InlineData("[1]!name+1", "It's", "[1]!'It''s'+1")]
     [InlineData("[1]!name+1", "R1C1", "[1]!'R1C1'+1")]
+    [InlineData("[1]!R1C1+1", "R1C1", "[1]!'R1C1'+1")]
+    [InlineData("[1]!name+1", "Price\u00A0USD", "[1]!'Price\u00A0USD'+1")]
+    [InlineData("[1]!Price\u00A0USD+1", "Price\u00A0USD", "[1]!Price\u00A0USD+1")]
     [InlineData("[1]!'a b'+1", "EURUSD", "[1]!'EURUSD'+1")]
     public void New_name_of_an_item_gets_the_necessary_quotes(string formula, string newName, string expected)
     {

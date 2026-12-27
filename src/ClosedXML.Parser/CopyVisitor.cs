@@ -288,10 +288,15 @@ public class CopyVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, Mod
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The method keeps the quotes of the name. It adds quotes to a name that is a reference in A1 or in R1C1, for example <c>[1]!R1C1</c>.
+    /// </remarks>
     public virtual TransformedSymbol ExternalName(ModContext ctx, SymbolRange range, int workbookIndex, ReadOnlySpan<char> name)
     {
-        // The original text shows if the program that wrote the formula needs quotes for this name.
-        var hasQuotes = ctx.Formula[range.End - 1] == '\'';
+        // For the same name, the original text shows if Excel needs quotes.
+        var text = ctx.Formula.AsSpan(range.Start, range.Length);
+        var hasSameName = text.EndsWith(name) && text[..^name.Length].EndsWith("!");
+        var hasQuotes = text[^1] == '\'' || (!hasSameName && NameUtils.ShouldQuote(name));
         var sb = new StringBuilder(BOOK_PREFIX_LEN + SHEET_SEPARATOR_LEN + name.Length + QUOTE_RESERVE);
         var nodeText = sb
             .AppendBookIndex(workbookIndex)
