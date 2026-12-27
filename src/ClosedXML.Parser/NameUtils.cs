@@ -146,7 +146,7 @@ public static class NameUtils
 
     /// <summary>
     /// Does the name start with two cells that have only periods between them, for example <c>A1.B2</c>?
-    /// The end <c>.R1C1</c> is an exception of Excel.
+    /// The text <c>.R1C1</c> after the second cell is an exception of Excel. Other text can follow it.
     /// </summary>
     private static bool IsA1Range(ReadOnlySpan<char> name)
     {
@@ -156,18 +156,16 @@ public static class NameUtils
 
         var lastCell = name[period..].TrimStart('.');
         var end = lastCell.IndexOf('.');
-        return end < 0 ? IsA1Reference(lastCell) : IsA1Reference(lastCell[..end]) && !StartsWithR1C1End(lastCell[end..]);
+        return end < 0 ? IsA1Reference(lastCell) : IsA1Reference(lastCell[..end]) && !StartsWithR1C1Exception(lastCell[end..]);
     }
 
     /// <summary>
     /// Does the name start with an R1C1 reference to a row or a column? The text after the number has no effect,
-    /// for example in <c>R2D2</c> or <c>R1_</c>. Only a period makes the number a part of a name.
+    /// for example in <c>R2D2</c> or <c>R1_</c>. Only a period makes the number a part of a name, but not the period of
+    /// <c>.R1C1</c>.
     /// </summary>
     private static bool StartsWithR1C1Reference(ReadOnlySpan<char> name)
     {
-        if (IsR1C1Reference(name))
-            return true;
-
         var isRow = name[0] is 'R' or 'r';
         if (!isRow && name[0] is not ('C' or 'c'))
             return false;
@@ -175,36 +173,19 @@ public static class NameUtils
         // The row has no number in RC1.
         var hasColumnOnly = !isRow || (name.Length > 1 && name[1] is 'C' or 'c');
         var start = isRow && hasColumnOnly ? 2 : 1;
+
+        // The names R, C and RC.
+        if (start == name.Length)
+            return true;
+
         var end = SkipDigits(name, start);
         if (!IsNumberInRange(name[start..end], 1, hasColumnOnly ? RowCol.MaxCol : RowCol.MaxRow))
             return false;
 
-        return end == name.Length || name[end] != '.' || StartsWithR1C1End(name[end..]);
+        return end == name.Length || name[end] != '.' || StartsWithR1C1Exception(name[end..]);
     }
 
-    private static bool StartsWithR1C1End(ReadOnlySpan<char> text) => text.StartsWith(".R1C1", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Does the name read as an R1C1 reference, for example <c>R</c>, <c>C</c>, <c>RC</c>,
-    /// <c>R2</c> or <c>R1C1</c>?
-    /// </summary>
-    /// <remarks>
-    /// The method accepts each row and column number. Quotes on a name that does not need
-    /// them are still valid.
-    /// </remarks>
-    private static bool IsR1C1Reference(ReadOnlySpan<char> name)
-    {
-        var i = 0;
-        var hasRow = i < name.Length && name[i] is 'R' or 'r';
-        if (hasRow)
-            i = SkipDigits(name, i + 1);
-
-        var hasColumn = i < name.Length && name[i] is 'C' or 'c';
-        if (hasColumn)
-            i = SkipDigits(name, i + 1);
-
-        return (hasRow || hasColumn) && i == name.Length;
-    }
+    private static bool StartsWithR1C1Exception(ReadOnlySpan<char> text) => text.StartsWith(".R1C1", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsAsciiLetter(char c) => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z';
 
