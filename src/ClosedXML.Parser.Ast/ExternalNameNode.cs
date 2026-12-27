@@ -4,6 +4,7 @@ public record ExternalNameNode(int WorkbookIndex, string Name) : AstNode
 {
     public override string GetDisplayString(ReferenceStyle style)
     {
-        return $"[{WorkbookIndex}]!{Name}";
+        var name = NameUtils.ShouldQuote(Name) ? '\'' + Name.Replace("'", "''") + '\'' : Name;
+        return $"[{WorkbookIndex}]!{name}";
     }
 }

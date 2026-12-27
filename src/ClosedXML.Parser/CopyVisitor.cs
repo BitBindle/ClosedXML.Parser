@@ -290,11 +290,13 @@ public class CopyVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, Mod
     /// <inheritdoc />
     public virtual TransformedSymbol ExternalName(ModContext ctx, SymbolRange range, int workbookIndex, ReadOnlySpan<char> name)
     {
+        // The original text shows if the program that wrote the formula needs quotes for this name.
+        var hasQuotes = ctx.Formula[range.End - 1] == '\'';
         var sb = new StringBuilder(BOOK_PREFIX_LEN + SHEET_SEPARATOR_LEN + name.Length + QUOTE_RESERVE);
         var nodeText = sb
             .AppendBookIndex(workbookIndex)
             .AppendReferenceSeparator()
-            .AppendExternalName(name)
+            .AppendExternalName(name, hasQuotes)
             .ToString();
         return ToSymbol(ctx, range, nodeText);
     }

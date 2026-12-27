@@ -40,6 +40,15 @@ public class NameReferenceRuleTests
     }
 
     [Theory]
+    [InlineData("SomeName", "[1]!SomeName")]
+    [InlineData("EURUSD,BID", "[1]!'EURUSD,BID'")]
+    [InlineData("It's", "[1]!'It''s'")]
+    public void Display_string_of_external_name_has_the_necessary_quotes(string name, string expected)
+    {
+        Assert.Equal(expected, new ExternalNameNode(1, name).GetDisplayString(ReferenceStyle.A1));
+    }
+
+    [Theory]
     [Trait("Issue", "73")]
     [InlineData("[1]!'EURUSD,BID'+1")]
     [InlineData("SUM([1]!'EURUSD,BID','[1]Sheet, 1'!$A$1)")]

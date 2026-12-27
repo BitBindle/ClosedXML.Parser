@@ -39,14 +39,14 @@ internal static class StringBuilderExtensions
     }
 
     /// <summary>
-    /// Append the name of a different workbook, or the name of an item of a DDE or OLE link. An item can have each character, so it can
+    /// Append a name from a different workbook, or the name of an item of a DDE or OLE link. An item can have each character, so it can
     /// need quotes, for example <c>'EURUSD,BID'</c>.
     /// </summary>
-    public static StringBuilder AppendExternalName(this StringBuilder sb, ReadOnlySpan<char> name)
+    public static StringBuilder AppendExternalName(this StringBuilder sb, ReadOnlySpan<char> name, bool hasQuotes)
     {
-        return RolexLexer.IsName(name)
-            ? sb.Append(name)
-            : sb.Append('\'').AppendEscapedSheetName(name).Append('\'');
+        return hasQuotes || !RolexLexer.IsName(name)
+            ? sb.Append('\'').AppendEscapedSheetName(name).Append('\'')
+            : sb.Append(name);
     }
 
     public static StringBuilder AppendEscapedSheetName(this StringBuilder sb, ReadOnlySpan<char> sheetName)

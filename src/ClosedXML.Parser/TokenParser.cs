@@ -690,7 +690,7 @@ internal static class TokenParser
     internal static ReadOnlySpan<char> ParseQuotedName(ReadOnlySpan<char> input)
     {
         var name = input[1..^1];
-        return name.Contains('\'') ? name.ToString().Replace("''", "'") : name;
+        return Unescape(name, name.Count('\'') / 2);
     }
 
     internal static int ParseBookPrefix(ReadOnlySpan<char> input)
