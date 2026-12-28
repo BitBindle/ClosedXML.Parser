@@ -362,4 +362,30 @@ public class FormulaConverterToR1C1Tests
         // Only the references change. The converter copies the other text from the original formula.
         Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, row, col));
     }
+
+    // Excel for Windows gives the result 2 for LET(c,1,c+1) and LET(r,1,r+1). The file has the names _xlpm.c and _xlpm.r. The names with
+    // digits and the calls are not recorded.
+    [Theory]
+    [InlineData("LET(c,1,c+1)", "LET(_xlpm.c,1,_xlpm.c+1)", "LET(_xlpm.c,1,_xlpm.c+1)")]
+    [InlineData("LET(r,1,r+1)", "LET(_xlpm.r,1,_xlpm.r+1)", "LET(_xlpm.r,1,_xlpm.r+1)")]
+    [InlineData("LET(c,A1,SUM(c:A3))", "LET(_xlpm.c,RC,SUM(_xlpm.c:R[2]C))", "LET(_xlpm.c,B2,SUM(_xlpm.c:B4))")]
+    [InlineData("LAMBDA(R,C,R*C)(A1,B1)", "LAMBDA(_xlpm.R,_xlpm.C,_xlpm.R*_xlpm.C)(RC,RC[1])", "LAMBDA(_xlpm.R,_xlpm.C,_xlpm.R*_xlpm.C)(B2,C2)")]
+    [InlineData("LET(rc,A1,rc+1)", "LET(_xlpm.rc,RC,_xlpm.rc+1)", "LET(_xlpm.rc,B2,_xlpm.rc+1)")]
+    [InlineData("LET(R1C1,A1,R1C1+1)", "LET(_xlpm.R1C1,RC,_xlpm.R1C1+1)", "LET(_xlpm.R1C1,B2,_xlpm.R1C1+1)")]
+    [InlineData("LET(c,LAMBDA(x,x),C(A1))", "LET(_xlpm.c,LAMBDA(x,x),_xlpm.C(RC))", "LET(_xlpm.c,LAMBDA(x,x),_xlpm.C(B2))")]
+    public void Name_that_is_a_reference_in_R1C1_has_the_prefix_of_a_parameter(string a1, string r1c1, string a1InB2)
+    {
+        Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, 1, 1));
+        Assert.Equal(a1InB2, FormulaConverter.ToA1(r1c1, 2, 2));
+    }
+
+    [Theory]
+    [InlineData("LET(_xlpm.c,1,_xlpm.c+1)")]
+    [InlineData("LET(cost,1,cost+1)")]
+    [InlineData("LET(rc.x,1,rc.x+1)")]
+    [InlineData("LET(x,1,c(x))")] // A function of a user
+    public void Other_name_does_not_change(string formula)
+    {
+        Assert.Equal(formula, FormulaConverter.ToR1C1(formula, 1, 1));
+    }
 }
