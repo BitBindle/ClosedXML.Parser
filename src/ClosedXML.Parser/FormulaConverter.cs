@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using ClosedXML.Parser.Rolex;
 
 namespace ClosedXML.Parser;
@@ -109,7 +110,7 @@ public static class FormulaConverter
         protected override ReadOnlySpan<char> ModifyFunction(ModContext ctx, ReadOnlySpan<char> functionName)
         {
             // A call of a parameter needs the same name as the parameter. A function of a user can also have the name `c`.
-            return IsReference(functionName) && HasName(ctx.Formula, functionName) ? AddPrefix(functionName) : functionName;
+            return IsReference(functionName) && HasName(ctx, functionName) ? AddPrefix(functionName) : functionName;
         }
 
         private static bool IsReference(ReadOnlySpan<char> name)
@@ -123,15 +124,27 @@ public static class FormulaConverter
             return string.Concat(PARAMETER_PREFIX, name);
         }
 
-        private static bool HasName(ReadOnlySpan<char> formula, ReadOnlySpan<char> name)
+        private static bool HasName(ModContext ctx, ReadOnlySpan<char> name)
         {
+            // The visitor gets the call before the function that has the parameter, so it reads the names of the complete formula.
+            ctx.ReferenceNames ??= GetReferenceNames(ctx.Formula);
+            return ctx.ReferenceNames.GetAlternateLookup<ReadOnlySpan<char>>().Contains(name);
+        }
+
+        private static HashSet<string> GetReferenceNames(ReadOnlySpan<char> formula)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var token in RolexLexer.GetTokensA1(formula))
             {
-                if (token.SymbolId == Token.NAME && formula.Slice(token.StartIndex, token.Length).Equals(name, StringComparison.OrdinalIgnoreCase))
-                    return true;
+                if (token.SymbolId != Token.NAME)
+                    continue;
+
+                var name = formula.Slice(token.StartIndex, token.Length);
+                if (IsReference(name))
+                    names.Add(name.ToString());
             }
 
-            return false;
+            return names;
         }
     }
 
