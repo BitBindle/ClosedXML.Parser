@@ -131,8 +131,8 @@ internal class RolexLexer
 
     /// <summary>
     /// Get the token that starts at <paramref name="startIdx"/>. It is the longest token, except for
-    /// some whitespaces before an operand. They are a separate SPACE token, if one of them is a space
-    /// or if they are at the start of the formula.
+    /// some whitespaces before an operand and for some names before a colon. The whitespaces are a separate
+    /// SPACE token, if one of them is a space or if they are at the start of the formula.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -153,6 +153,12 @@ internal class RolexLexer
     /// also has only one meaning.
     /// </para>
     /// <para>
+    /// A name can have the text of a column. Thus the longest token of <c>tax:A3</c> is <c>tax:A</c>, a range of columns. But no
+    /// formula has a part of a cell directly after a range. So the text is a range from the name <c>tax</c> to the cell <c>A3</c>.
+    /// The same applies to a structured reference, e.g. <c>tax:tbl[Amount]</c>.
+    /// In an R1C1 formula, <c>C1:C2_x</c> is a range from the column <c>C1</c> to the name <c>C2_x</c>.
+    /// </para>
+    /// <para>
     /// No token of the tables has only line breaks. An operator, a brace and a structured reference
     /// include the line breaks around them. If the line breaks at the start of the formula are not in
     /// such a token, the lexer reads them as a SPACE token. Thus <c>\nSheet1!A1</c> refers to the sheet
@@ -163,9 +169,41 @@ internal class RolexLexer
     private static (int SymbolId, int Length) GetToken(ReadOnlySpan<char> input, int startIdx, DfaEntry[] dfaTable, ref FailedLoop failedLoop)
     {
         // Most tokens do not start with a whitespace.
-        return input[startIdx] is ' ' or '\r' or '\n'
-            ? GetTokenAtWhitespace(input, startIdx, dfaTable, ref failedLoop)
-            : GetLongestToken(input, startIdx, dfaTable, ref failedLoop);
+        if (input[startIdx] is ' ' or '\r' or '\n')
+            return GetTokenAtWhitespace(input, startIdx, dfaTable, ref failedLoop);
+
+        var token = GetLongestToken(input, startIdx, dfaTable, ref failedLoop);
+        return token.SymbolId == Token.A1_SPAN_REFERENCE && char.IsAsciiLetter(input[startIdx])
+            ? GetTokenAtColumns(input, startIdx, token.Length, dfaTable, ref failedLoop)
+            : token;
+    }
+
+    /// <summary>
+    /// Get the token that starts at the range of columns at <paramref name="startIdx"/>. An R1C1 formula can also have a range of rows
+    /// here. If the text after the colon has a longer operand than the second column, the token ends before the colon. The rule is in the
+    /// remarks of <see cref="GetToken"/>.
+    /// </summary>
+    private static (int SymbolId, int Length) GetTokenAtColumns(ReadOnlySpan<char> input, int startIdx, int length, DfaEntry[] dfaTable, ref FailedLoop failedLoop)
+    {
+        var columns = (Token.A1_SPAN_REFERENCE, length);
+        var nextIdx = startIdx + length;
+
+        // An R1C1 reference can have only one column, so it has no colon.
+        var nameLength = input.Slice(startIdx, length).IndexOf(':');
+        if (nameLength < 0)
+            return columns;
+
+        // Most ranges of columns are a complete argument.
+        if (nextIdx == input.Length || input[nextIdx] is ',' or ')')
+            return columns;
+
+        var lastIdx = startIdx + nameLength + 1;
+        var last = GetLongestToken(input, lastIdx, dfaTable, ref failedLoop);
+        var isOperand = last.SymbolId is Token.A1_CELL or Token.NAME or Token.REF_FUNCTION_LIST or Token.USER_DEFINED_FUNCTION_NAME;
+        var isTable = last.SymbolId == Token.NAME && input[nextIdx] == '[';
+        return isTable || (isOperand && lastIdx + last.Length > nextIdx)
+            ? GetLongestToken(input[..(lastIdx - 1)], startIdx, dfaTable, ref failedLoop)
+            : columns;
     }
 
     /// <summary>

@@ -1,4 +1,6 @@
-﻿namespace ClosedXML.Parser.Tests.Rules;
+﻿using ClosedXML.Parser.Rolex;
+
+namespace ClosedXML.Parser.Tests.Rules;
 
 public class RefRangeExpressionRuleTests
 {
@@ -31,6 +33,72 @@ public class RefRangeExpressionRuleTests
         var formula = "JAN:DEC!B2";
         var expectedNode = new Reference3DNode("JAN", "DEC", new ReferenceArea(2, 2, A1));
         AssertFormula.SingleNodeParsed(formula, expectedNode);
+    }
+
+    [Theory]
+    [MemberData(nameof(NamesWithTextOfColumn))]
+    public void Range_can_start_with_a_name_that_has_the_text_of_a_column(string formula, AstNode expectedLast)
+    {
+        var expectedNode = new BinaryNode(BinaryOperation.Range, new NameNode("tax"), expectedLast);
+        AssertFormula.SingleNodeParsed(formula, expectedNode);
+    }
+
+    public static IEnumerable<object[]> NamesWithTextOfColumn
+    {
+        get
+        {
+            var cell = new ReferenceNode(new ReferenceArea(3, 1, A1));
+            yield return new object[] { "tax:A3", cell };
+            yield return new object[] { "tax:$A$3", new ReferenceNode(new ReferenceArea(new RowCol(ReferenceAxisType.Absolute, 3, ReferenceAxisType.Absolute, 1, A1))) };
+            yield return new object[] { "tax:INDEX(A3,1)", new FunctionNode("INDEX") { Children = new AstNode[] { cell, new ValueNode(1) } } };
+            yield return new object[] { "tax:IF(A3,A3)", new FunctionNode("IF") { Children = new AstNode[] { cell, cell } } };
+            yield return new object[] { "tax:XLOOKUP(1,A3,A3)", new FunctionNode("XLOOKUP") { Children = new AstNode[] { new ValueNode(1), cell, cell } } };
+            yield return new object[] { "tax:last_cell", new NameNode("last_cell") };
+            yield return new object[] { "tax:tbl[Amount]", new StructureReferenceNode("tbl", StructuredReferenceArea.None, "Amount", "Amount") };
+        }
+    }
+
+    [Fact]
+    public void Range_can_start_with_a_parameter_with_one_letter()
+    {
+        var a1 = new ReferenceNode(new ReferenceArea(1, 1, A1));
+        var a3 = new ReferenceNode(new ReferenceArea(3, 1, A1));
+        var sum = new FunctionNode("SUM") { Children = new AstNode[] { new BinaryNode(BinaryOperation.Range, new NameNode("a"), a3) } };
+        var let = new FunctionNode("LET") { Children = new AstNode[] { new NameNode("a"), a1, sum } };
+
+        AssertFormula.SingleNodeParsed("LET(a,A1,SUM(a:A3))", let);
+    }
+
+    [Fact]
+    public void Range_in_r1c1_can_have_a_name_that_starts_with_the_text_of_a_column()
+    {
+        var column = new ReferenceNode(new ReferenceArea(new RowCol(ReferenceAxisType.None, 0, ReferenceAxisType.Absolute, 1, R1C1)));
+
+        var node = FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaR1C1("C1:C2_x", new Ctx(), new F());
+
+        Assert.Equal(new BinaryNode(BinaryOperation.Range, column, new NameNode("C2_x")), node);
+    }
+
+    [Theory]
+    [InlineData("A:B")]
+    [InlineData("SUM(A:B)")]
+    [InlineData("A:B C:D")]
+    [InlineData("A:B:C")]
+    [InlineData("A:B*2")]
+    [InlineData("$A:B")]
+    public void Range_of_columns_stays_one_token(string formula)
+    {
+        Assert.Contains(RolexLexer.GetTokensA1(formula), token => token.SymbolId == Token.A1_SPAN_REFERENCE);
+    }
+
+    [Theory]
+    [InlineData("$A:B3")]
+    [InlineData("A:B(")]
+    [InlineData("1:2A")]
+    [InlineData("A:$B3x")]
+    public void Text_after_a_range_of_columns_or_rows_is_an_error(string formula)
+    {
+        Assert.Throws<ParsingException>(() => FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaA1(formula, new Ctx(), new F()));
     }
 
     [Fact]
