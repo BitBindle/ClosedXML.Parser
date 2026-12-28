@@ -54,7 +54,7 @@ public class RefRangeExpressionRuleTests
             yield return new object[] { "tax:IF(A3,A3)", new FunctionNode("IF") { Children = new AstNode[] { cell, cell } } };
             yield return new object[] { "tax:XLOOKUP(1,A3,A3)", new FunctionNode("XLOOKUP") { Children = new AstNode[] { new ValueNode(1), cell, cell } } };
             yield return new object[] { "tax:last_cell", new NameNode("last_cell") };
-            // Not recorded. The name of the table is longer than the text of a column.
+            // The result of Excel is not known. The name of the table is longer than the text of a column, so the lexer reads a name.
             yield return new object[] { "tax:Sales[Amount]", new StructureReferenceNode("Sales", StructuredReferenceArea.None, "Amount", "Amount") };
         }
     }
