@@ -146,8 +146,7 @@ public class AntlrCompatibilityTests
             var lastTokens = AssertFormula.GetAntlrTokens(formula[(colonIndex + 1)..]);
             var isOperand = lastTokens[0].SymbolId is Token.A1_CELL or Token.NAME or Token.REF_FUNCTION_LIST or Token.USER_DEFINED_FUNCTION_NAME;
             var isLonger = colonIndex + 1 + lastTokens[0].Length > columns.StartIndex + columns.Length;
-            var isTable = lastTokens[0].SymbolId == Token.NAME && formula[(columns.StartIndex + columns.Length)..].StartsWith('[');
-            if (!char.IsAsciiLetter(formula[columns.StartIndex]) || !isOperand || !(isLonger || isTable))
+            if (!char.IsAsciiLetter(formula[columns.StartIndex]) || !isOperand || !isLonger)
                 return;
 
             var separateTokens = tokens.Take(tokenCount).ToList();

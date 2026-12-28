@@ -271,8 +271,8 @@ A1_CELL
         : A1_COLUMN A1_ROW
         ;
 
-// The C# lexer reads a NAME and a COLON for `tax:A` in `tax:A3`, `tax:tbl[Amount]` or `tax:last_cell`. The longest
-// token is a range of columns. But no formula has a part of a cell, a function, a name or a `[` directly after it.
+// The C# lexer reads a NAME and a COLON for `tax:A` in `tax:A3` or `tax:last_cell`. The longest token is a range of
+// columns. But no formula has a part of a cell, a function or a name directly after it.
 A1_SPAN_REFERENCE
         : A1_COLUMN ':' A1_COLUMN
         | A1_ROW ':' A1_ROW
