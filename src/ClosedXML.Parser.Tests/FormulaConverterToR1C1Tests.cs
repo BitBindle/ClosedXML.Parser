@@ -390,5 +390,6 @@ public class FormulaConverterToR1C1Tests
     public void Other_name_does_not_change(string formula)
     {
         Assert.Equal(formula, FormulaConverter.ToR1C1(formula, 1, 1));
+        Assert.Equal(formula, FormulaConverter.ToA1(formula, 2, 2));
     }
 }
