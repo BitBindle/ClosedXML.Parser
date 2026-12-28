@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace ClosedXML.Parser;
 
@@ -61,4 +62,9 @@ public class ModContext
     /// Should references in formula be A1?
     /// </summary>
     public bool IsA1 { get; }
+
+    /// <summary>
+    /// The names of the formula that are a reference in an R1C1 formula, for example <c>c</c>. The value is null before the first use.
+    /// </summary>
+    internal HashSet<string>? ReferenceNames { get; set; }
 }

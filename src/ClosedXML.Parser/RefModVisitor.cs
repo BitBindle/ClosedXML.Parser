@@ -257,6 +257,10 @@ public class RefModVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, M
     /// <inheritdoc />
     public TransformedSymbol Name(ModContext ctx, SymbolRange range, ReadOnlySpan<char> name)
     {
+        var modifiedName = ModifyName(ctx, name);
+        if (modifiedName is not null)
+            return TransformedSymbol.ToText(ctx.Formula, range, modifiedName);
+
         return s_copyVisitor.Name(ctx, range, name);
     }
 
@@ -338,6 +342,17 @@ public class RefModVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, M
     protected virtual ReadOnlySpan<char> ModifyFunction(ModContext ctx, ReadOnlySpan<char> functionName)
     {
         return functionName;
+    }
+
+    /// <summary>
+    /// Modify a name without a sheet or a workbook, for example a parameter of <c>LET</c>.
+    /// </summary>
+    /// <param name="ctx">The transformation context.</param>
+    /// <param name="name">Original name. The span is valid only during the call.</param>
+    /// <returns>The text of the new name, or null if the name does not change.</returns>
+    internal virtual string? ModifyName(ModContext ctx, ReadOnlySpan<char> name)
+    {
+        return null;
     }
 
     /// <summary>

@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using ClosedXML.Parser.Rolex;
 
 namespace ClosedXML.Parser;
 
@@ -7,12 +9,17 @@ namespace ClosedXML.Parser;
 /// </summary>
 public static class FormulaConverter
 {
+    private const string PARAMETER_PREFIX = "_xlpm.";
     private static readonly TextVisitorR1C1 s_visitorR1C1 = new();
     private static readonly TextVisitorA1 s_visitorA1 = new();
 
     /// <summary>
     /// Convert a formula in <em>A1</em> form to the <em>R1C1</em> form.
     /// </summary>
+    /// <remarks>
+    /// A name such as <c>c</c> or <c>r</c> is a reference in the <em>R1C1</em> form. Excel accepts it only for a parameter of <c>LET</c>
+    /// or <c>LAMBDA</c>. The method adds the prefix <c>_xlpm.</c> that this parameter has in a file, for example <c>_xlpm.c</c>.
+    /// </remarks>
     /// <param name="formulaA1">Formula text.</param>
     /// <param name="row">The row origin of R1C1, from 1 to 1048576.</param>
     /// <param name="col">The column origin of R1C1, from 1 to 16384.</param>
@@ -93,6 +100,51 @@ public static class FormulaConverter
         internal override RowCol? ModifyCellFunction(ModContext ctx, RowCol cell)
         {
             return cell.ToR1C1(ctx.Row, ctx.Col);
+        }
+
+        internal override string? ModifyName(ModContext ctx, ReadOnlySpan<char> name)
+        {
+            return IsReference(name) ? AddPrefix(name) : null;
+        }
+
+        protected override ReadOnlySpan<char> ModifyFunction(ModContext ctx, ReadOnlySpan<char> functionName)
+        {
+            // A call of a parameter needs the same name as the parameter. A function of a user can also have the name `c`.
+            return IsReference(functionName) && HasName(ctx, functionName) ? AddPrefix(functionName) : functionName;
+        }
+
+        private static bool IsReference(ReadOnlySpan<char> name)
+        {
+            // Only these letters can start an R1C1 reference. Most names do not need the lexer.
+            return name[0] is 'R' or 'r' or 'C' or 'c' && !RolexLexer.IsNameR1C1(name);
+        }
+
+        private static string AddPrefix(ReadOnlySpan<char> name)
+        {
+            return string.Concat(PARAMETER_PREFIX, name);
+        }
+
+        private static bool HasName(ModContext ctx, ReadOnlySpan<char> name)
+        {
+            // The visitor gets the call before the function that has the parameter, so it reads the names of the complete formula.
+            ctx.ReferenceNames ??= GetReferenceNames(ctx.Formula);
+            return ctx.ReferenceNames.GetAlternateLookup<ReadOnlySpan<char>>().Contains(name);
+        }
+
+        private static HashSet<string> GetReferenceNames(ReadOnlySpan<char> formula)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var token in RolexLexer.GetTokensA1(formula))
+            {
+                if (token.SymbolId != Token.NAME)
+                    continue;
+
+                var name = formula.Slice(token.StartIndex, token.Length);
+                if (IsReference(name))
+                    names.Add(name.ToString());
+            }
+
+            return names;
         }
     }
 
