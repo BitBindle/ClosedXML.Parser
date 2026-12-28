@@ -41,6 +41,22 @@ public class RolexLexerLinearTimeTests
     }
 
     [Theory]
+    [InlineData("A:A@", Token.A1_SPAN_REFERENCE, Token.INTERSECT)]
+    [InlineData("A:A1@", Token.NAME, Token.COLON, Token.A1_CELL, Token.INTERSECT)]
+    public void Lexer_time_is_linear_for_ranges_of_columns(string part, params int[] partSymbols)
+    {
+        var formula = string.Concat(Enumerable.Repeat(part, Repeats));
+        var expectedSymbols = Enumerable.Repeat(partSymbols, Repeats).SelectMany(x => x).Append(Token.EofSymbolId);
+
+        var stopwatch = Stopwatch.StartNew();
+        var tokens = RolexLexer.GetTokensA1(formula);
+        stopwatch.Stop();
+
+        Assert.Equal(expectedSymbols, tokens.Select(x => x.SymbolId));
+        Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, TimeLimit);
+    }
+
+    [Theory]
     [Trait("Issue", "45")]
     [InlineData("1@1@A1")] // The scan for a sheet name fails at the end of the text.
     [InlineData("1@1@A1+1@B2")] // The second operand has a new scan for a sheet name.

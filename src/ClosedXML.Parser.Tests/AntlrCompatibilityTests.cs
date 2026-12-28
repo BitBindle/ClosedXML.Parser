@@ -15,7 +15,7 @@ public class AntlrCompatibilityTests
     {
         foreach (var formula in DataSets.ReadCsv(dataSetFile))
         {
-            var antlrTokens = SeparateSpaceBeforeOperand(formula, AssertFormula.GetAntlrTokens(formula));
+            var antlrTokens = ApplyLexerRules(formula, AssertFormula.GetAntlrTokens(formula));
             var rolexTokens = RolexLexer.GetTokensA1(formula.AsSpan());
 
             Assert.Equal(antlrTokens, rolexTokens);
@@ -36,7 +36,7 @@ public class AntlrCompatibilityTests
             if (text.Length < maxLength)
                 texts.AddRange(characters.Select(c => text + c));
 
-            Assert.Equal(SeparateSpaceBeforeOperand(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
+            Assert.Equal(ApplyLexerRules(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
         }
     }
 
@@ -54,7 +54,7 @@ public class AntlrCompatibilityTests
             if (text.Length < maxLength)
                 texts.AddRange(characters.Select(c => text + c));
 
-            Assert.Equal(SeparateSpaceBeforeOperand(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
+            Assert.Equal(ApplyLexerRules(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
         }
     }
 
@@ -72,7 +72,24 @@ public class AntlrCompatibilityTests
             if (partCount < maxPartCount)
                 texts.AddRange(parts.Select(x => (text + x, partCount + 1)));
 
-            Assert.Equal(SeparateSpaceBeforeOperand(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
+            Assert.Equal(ApplyLexerRules(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
+        }
+    }
+
+    [Fact]
+    public void Produce_same_tokens_for_short_texts_with_columns()
+    {
+        string[] parts = ["A", "$", ":", "1", "(", ".", "_", "\\", "?", "é", " ", "!", "IF", "[A]"];
+        const int maxPartCount = 3;
+
+        var texts = new List<(string Text, int PartCount)> { ("A:A", 0), ("$A:A", 0), ("XFD:XFD", 0), ("tax:$A", 0), ("1:1", 0) };
+        for (var i = 0; i < texts.Count; ++i)
+        {
+            var (text, partCount) = texts[i];
+            if (partCount < maxPartCount)
+                texts.AddRange(parts.Select(x => (text + x, partCount + 1)));
+
+            Assert.Equal(ApplyLexerRules(text, AssertFormula.GetAntlrTokens(text)), RolexLexer.GetTokensA1(text));
         }
     }
 
@@ -80,9 +97,10 @@ public class AntlrCompatibilityTests
     /// The grammar of the lexer has the whitespaces before the bracket in the INTRA_TABLE_REFERENCE token and the
     /// whitespaces before the <c>#</c> in the SPILL token. The Rolex lexer reads them as a separate token, if a prefix
     /// of a different workbook or an error value starts after them. It also reads the line breaks at the start of a
-    /// formula as a separate token.
+    /// formula as a separate token. If a range of columns has a part of a longer operand, e.g. in <c>A:A1</c>, the lexer
+    /// reads a name before the colon.
     /// </summary>
-    private static IReadOnlyList<Token> SeparateSpaceBeforeOperand(string formula, IReadOnlyList<Token> tokens)
+    private static IReadOnlyList<Token> ApplyLexerRules(string formula, IReadOnlyList<Token> tokens)
     {
         var lineBreaks = formula[..^formula.TrimStart('\r', '\n', ' ').Length];
         var isStartWithoutToken = tokens[0].SymbolId is Token.SINGLE_SHEET_PREFIX or Token.ErrorSymbolId;
@@ -92,6 +110,12 @@ public class AntlrCompatibilityTests
         for (var i = 0; i < tokens.Count; ++i)
         {
             var token = tokens[i];
+            if (token.SymbolId == Token.A1_SPAN_REFERENCE)
+            {
+                SeparateName(i, token);
+                continue;
+            }
+
             if (token.SymbolId is not (Token.INTRA_TABLE_REFERENCE or Token.SPILL))
                 continue;
 
@@ -115,6 +139,23 @@ public class AntlrCompatibilityTests
         }
 
         return tokens;
+
+        void SeparateName(int tokenCount, Token columns)
+        {
+            var colonIndex = formula.IndexOf(':', columns.StartIndex);
+            var lastTokens = AssertFormula.GetAntlrTokens(formula[(colonIndex + 1)..]);
+            var isOperand = lastTokens[0].SymbolId is Token.A1_CELL or Token.NAME or Token.REF_FUNCTION_LIST or Token.USER_DEFINED_FUNCTION_NAME;
+            var isLonger = colonIndex + 1 + lastTokens[0].Length > columns.StartIndex + columns.Length;
+            var isTable = lastTokens[0].SymbolId == Token.NAME && formula[(columns.StartIndex + columns.Length)..].StartsWith('[');
+            if (!char.IsAsciiLetter(formula[columns.StartIndex]) || !isOperand || !(isLonger || isTable))
+                return;
+
+            var separateTokens = tokens.Take(tokenCount).ToList();
+            separateTokens.Add(new Token(Token.NAME, columns.StartIndex, colonIndex - columns.StartIndex));
+            separateTokens.Add(new Token(Token.COLON, colonIndex, 1));
+            separateTokens.AddRange(lastTokens.Select(x => new Token(x.SymbolId, x.StartIndex + colonIndex + 1, x.Length)));
+            tokens = separateTokens;
+        }
 
         IReadOnlyList<Token> Separate(int tokenCount, int startIndex, int spaceLength, IReadOnlyList<Token> operandTokens)
         {
