@@ -163,7 +163,7 @@ internal class RolexLexer
     /// <para>
     /// A name can have the text of a column. Thus the longest token of <c>tax:A3</c> is <c>tax:A</c>, a range of columns. But no
     /// formula has a part of a cell directly after a range. So the text is a range from the name <c>tax</c> to the cell <c>A3</c>.
-    /// The same applies to a structured reference, e.g. <c>tax:tbl[Amount]</c>.
+    /// Excel refuses <c>tax:tbl[Amount]</c>, so the text of a column before a bracket stays a part of the range.
     /// In an R1C1 formula, <c>C1:C2_x</c> is a range from the column <c>C1</c> to the name <c>C2_x</c>.
     /// </para>
     /// <para>
@@ -208,8 +208,7 @@ internal class RolexLexer
         var lastIdx = startIdx + nameLength + 1;
         var last = GetLongestToken(input, lastIdx, dfaTable, ref failedLoop);
         var isOperand = last.SymbolId is Token.A1_CELL or Token.NAME or Token.REF_FUNCTION_LIST or Token.USER_DEFINED_FUNCTION_NAME;
-        var isTable = last.SymbolId == Token.NAME && input[nextIdx] == '[';
-        return isTable || (isOperand && lastIdx + last.Length > nextIdx)
+        return isOperand && lastIdx + last.Length > nextIdx
             ? GetLongestToken(input[..(lastIdx - 1)], startIdx, dfaTable, ref failedLoop)
             : columns;
     }

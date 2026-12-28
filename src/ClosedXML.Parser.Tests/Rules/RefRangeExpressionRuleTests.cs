@@ -54,7 +54,8 @@ public class RefRangeExpressionRuleTests
             yield return new object[] { "tax:IF(A3,A3)", new FunctionNode("IF") { Children = new AstNode[] { cell, cell } } };
             yield return new object[] { "tax:XLOOKUP(1,A3,A3)", new FunctionNode("XLOOKUP") { Children = new AstNode[] { new ValueNode(1), cell, cell } } };
             yield return new object[] { "tax:last_cell", new NameNode("last_cell") };
-            yield return new object[] { "tax:tbl[Amount]", new StructureReferenceNode("tbl", StructuredReferenceArea.None, "Amount", "Amount") };
+            // Not recorded. The name of the table is longer than the text of a column.
+            yield return new object[] { "tax:Sales[Amount]", new StructureReferenceNode("Sales", StructuredReferenceArea.None, "Amount", "Amount") };
         }
     }
 
@@ -96,6 +97,7 @@ public class RefRangeExpressionRuleTests
     [InlineData("A:B(")]
     [InlineData("1:2A")]
     [InlineData("A:$B3x")]
+    [InlineData("SUM(tax:tbl[Amount])")] // Excel for Windows refuses this formula.
     public void Text_after_a_range_of_columns_or_rows_is_an_error(string formula)
     {
         Assert.Throws<ParsingException>(() => FormulaParser<ScalarValue, AstNode, Ctx>.CellFormulaA1(formula, new Ctx(), new F()));
