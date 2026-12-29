@@ -178,7 +178,7 @@ public class RefModVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, M
     public TransformedSymbol Function(ModContext ctx, SymbolRange range, ReadOnlySpan<char> functionName, IReadOnlyList<TransformedSymbol> arguments)
     {
         var modifiedFunction = ModifyFunction(ctx, functionName);
-        return s_copyVisitor.Function(ctx, range, modifiedFunction, arguments);
+        return s_copyVisitor.Function(ctx, range, modifiedFunction, ModifyArguments(ctx, functionName, arguments));
     }
 
     /// <inheritdoc />
@@ -342,6 +342,18 @@ public class RefModVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, M
     protected virtual ReadOnlySpan<char> ModifyFunction(ModContext ctx, ReadOnlySpan<char> functionName)
     {
         return functionName;
+    }
+
+    /// <summary>
+    /// Modify the arguments of a function, for example the optional parameters of <c>LAMBDA</c>.
+    /// </summary>
+    /// <param name="ctx">The transformation context.</param>
+    /// <param name="functionName">Original name of function.</param>
+    /// <param name="arguments">The arguments. The visitor has already modified each one.</param>
+    /// <returns>The new arguments, or <paramref name="arguments"/> if they do not change.</returns>
+    internal virtual IReadOnlyList<TransformedSymbol> ModifyArguments(ModContext ctx, ReadOnlySpan<char> functionName, IReadOnlyList<TransformedSymbol> arguments)
+    {
+        return arguments;
     }
 
     /// <summary>

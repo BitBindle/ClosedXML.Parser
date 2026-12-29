@@ -69,7 +69,15 @@ internal class RolexLexer
     /// </summary>
     public static bool IsName(ReadOnlySpan<char> text)
     {
-        return IsName(text, RolexA1Dfa.DfaTable) && IsNameR1C1(text);
+        return IsNameA1(text) && IsNameR1C1(text);
+    }
+
+    /// <summary>
+    /// Is the text a <see cref="Token.NAME"/> token in a formula with A1 references?
+    /// </summary>
+    public static bool IsNameA1(ReadOnlySpan<char> text)
+    {
+        return IsName(text, RolexA1Dfa.DfaTable);
     }
 
     /// <summary>
