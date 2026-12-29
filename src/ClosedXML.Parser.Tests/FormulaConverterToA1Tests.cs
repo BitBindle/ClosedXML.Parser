@@ -69,4 +69,36 @@ public class FormulaConverterToA1Tests
         Assert.Equal(a1, FormulaConverter.ToA1(r1c1, row, col));
     }
 
+    // Excel for Windows accepts LET(x1,5,x1+1) with the R1C1 reference style. The result is 6, and the name in the file is _xlpm.x1. The
+    // other formulas are not recorded.
+    [Theory]
+    [Trait("Issue", "78")]
+    [InlineData("LET(x1,5,x1+1)", "LET(_xlpm.x1,5,_xlpm.x1+1)")]
+    [InlineData("LET(x1,RC,x1+1)", "LET(_xlpm.x1,B2,_xlpm.x1+1)")]
+    [InlineData("LET(x1,RC,SUM(x1:R[2]C))", "LET(_xlpm.x1,B2,SUM(_xlpm.x1:B4))")]
+    [InlineData("LAMBDA(X1,y,X1*y)(RC,RC[1])", "LAMBDA(_xlpm.X1,y,_xlpm.X1*y)(B2,C2)")]
+    [InlineData("LET(xfd1048576,1,xfd1048577,2,xfd1048576+xfd1048577)", "LET(_xlpm.xfd1048576,1,xfd1048577,2,_xlpm.xfd1048576+xfd1048577)")]
+    [InlineData("LET(x1,LAMBDA(y,y),x1(RC))", "LET(_xlpm.x1,LAMBDA(y,y),_xlpm.x1(B2))")]
+    [InlineData("LET(log10,1,LOG10(log10))", "LET(_xlpm.log10,1,LOG10(_xlpm.log10))")] // The call is the function of Excel.
+    [InlineData("LAMBDA(x,[x1],x+x1)(1)", "LAMBDA(x,_xlop.x1,x+_xlpm.x1)(1)")]
+    [InlineData("LAMBDA(x,[x1],x1(x))", "LAMBDA(x,_xlop.x1,_xlpm.x1(x))")]
+    public void Name_that_is_a_reference_in_A1_has_the_prefix_of_a_parameter(string r1c1, string a1InB2)
+    {
+        Assert.Equal(a1InB2, FormulaConverter.ToA1(r1c1, 2, 2));
+    }
+
+    [Theory]
+    [Trait("Issue", "78")]
+    [InlineData("LET(x,1,x+1)")]
+    [InlineData("LET(x_1,1,x_1+1)")]
+    [InlineData("LET(abcd1,1,abcd1+1)")]
+    [InlineData("LET(_xlpm.x1,1,_xlpm.x1+1)")]
+    [InlineData("LAMBDA(x,[y],x+y)(1)")]
+    [InlineData("LAMBDA(x,[x1])")] // The result is a column of a table.
+    [InlineData("LET(y,1,LOG10(y)+x1(y))")] // Functions
+    [InlineData("SUM([x1],1)+x1(1)")]
+    public void Other_name_does_not_change(string formula)
+    {
+        Assert.Equal(formula, FormulaConverter.ToA1(formula, 2, 2));
+    }
 }
