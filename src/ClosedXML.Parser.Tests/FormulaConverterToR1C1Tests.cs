@@ -381,6 +381,44 @@ public class FormulaConverterToR1C1Tests
         Assert.Equal(a1InB2, FormulaConverter.ToA1(r1c1, 2, 2));
     }
 
+    // The prefix of an optional parameter in a file is _xlop. The use of the parameter has the prefix _xlpm.
+    [Theory]
+    [Trait("Issue", "78")]
+    [InlineData("LAMBDA(x,[c],c+1)", "LAMBDA(x,_xlop.c,_xlpm.c+1)")]
+    [InlineData("_xlfn.LAMBDA(x,[R],[C],R+C)", "_xlfn.LAMBDA(x,_xlop.R,_xlop.C,_xlpm.R+_xlpm.C)")]
+    [InlineData("lambda(x, [c] ,c+1)", "lambda(x, _xlop.c ,_xlpm.c+1)")]
+    [InlineData("LAMBDA(x,[c],c(x))", "LAMBDA(x,_xlop.c,_xlpm.c(x))")]
+    [InlineData("LAMBDA(c,[r1c1],c+r1c1)(1)", "LAMBDA(_xlpm.c,_xlop.r1c1,_xlpm.c+_xlpm.r1c1)(1)")]
+    [InlineData("LAMBDA(x,LAMBDA([c],c+x))", "LAMBDA(x,LAMBDA(_xlop.c,_xlpm.c+x))")]
+    [InlineData("IF(LOG10(1),LAMBDA(x,[c],[r],c(r(x))))", "IF(LOG10(1),LAMBDA(x,_xlop.c,_xlop.r,_xlpm.c(_xlpm.r(x))))")]
+    public void Optional_parameter_that_is_a_reference_in_R1C1_has_a_prefix(string a1, string r1c1)
+    {
+        Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, 1, 1));
+        Assert.Equal(r1c1, FormulaConverter.ToA1(r1c1, 2, 2));
+    }
+
+    [Theory]
+    [Trait("Issue", "78")]
+    [InlineData("LAMBDA(x,[y],y+1)")]
+    [InlineData("LAMBDA(x,[c])")] // The result is a column of a table.
+    [InlineData("LAMBDA(x,SUM([c],1),x)")]
+    [InlineData("LAMBDA(x,_xlop.c,_xlpm.c+1)")]
+    [InlineData("LAMBDA([c]:[r],1)")]
+    [InlineData("LAMBDA([cost total],1)")]
+    // A column of a table and a function of a user
+    [InlineData("SUM([c],1)+c(1)")]
+    [InlineData("LAMBDA(x,SUM([c],c(x)))(1)")]
+    [InlineData("LAMBDA(x,IF([c],c(x),([c])))(1)")]
+    [InlineData("SUM(Table1[c])+c(1)+LAMBDA(x,x)(1)")]
+    [InlineData("LAMBDA(x,[c])(1)+c(1)")]
+    [InlineData("\"LAMBDA\"&[c]&c(1)")]
+    [InlineData("LAMBDA([c]:[r],c(1))")]
+    [InlineData("Sheet1!LAMBDA([c],c(1))")]
+    public void Other_text_in_brackets_does_not_change(string formula)
+    {
+        Assert.Equal(formula, FormulaConverter.ToR1C1(formula, 1, 1));
+    }
+
     [Theory]
     [Trait("Issue", "76")]
     [InlineData("LET(_xlpm.c,1,_xlpm.c+1)")]

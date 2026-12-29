@@ -10,6 +10,7 @@ namespace ClosedXML.Parser;
 public static class FormulaConverter
 {
     private const string PARAMETER_PREFIX = "_xlpm.";
+    private const string OPTIONAL_PARAMETER_PREFIX = "_xlop.";
     private static readonly TextVisitorR1C1 s_visitorR1C1 = new();
     private static readonly TextVisitorA1 s_visitorA1 = new();
 
@@ -18,7 +19,8 @@ public static class FormulaConverter
     /// </summary>
     /// <remarks>
     /// A name such as <c>c</c> or <c>r</c> is a reference in the <em>R1C1</em> form. Excel accepts it only for a parameter of <c>LET</c>
-    /// or <c>LAMBDA</c>. The method adds the prefix <c>_xlpm.</c> that this parameter has in a file, for example <c>_xlpm.c</c>.
+    /// or <c>LAMBDA</c>. The method adds the prefix <c>_xlpm.</c> that this parameter has in a file, for example <c>_xlpm.c</c>. An
+    /// optional parameter such as <c>[c]</c> gets the prefix <c>_xlop.</c> in its declaration.
     /// </remarks>
     /// <param name="formulaA1">Formula text.</param>
     /// <param name="row">The row origin of R1C1, from 1 to 1048576.</param>
@@ -113,6 +115,39 @@ public static class FormulaConverter
             return IsReference(functionName) && HasName(ctx, functionName) ? AddPrefix(functionName) : functionName;
         }
 
+        internal override IReadOnlyList<TransformedSymbol> ModifyArguments(ModContext ctx, ReadOnlySpan<char> functionName, IReadOnlyList<TransformedSymbol> arguments)
+        {
+            if (!TokenParser.IsLambda(functionName))
+                return arguments;
+
+            // The parser reads an optional parameter as a column of a table. The last argument is the result and not a parameter.
+            TransformedSymbol[]? modified = null;
+            for (var i = 0; i < arguments.Count - 1; ++i)
+            {
+                var range = arguments[i].OriginalRange;
+                var parameter = GetOptionalParameter(ctx.Formula.AsSpan(range.Start, range.End - range.Start));
+                if (parameter.IsEmpty || !IsReference(parameter))
+                    continue;
+
+                modified ??= [.. arguments];
+                modified[i] = TransformedSymbol.ToText(ctx.Formula, range, string.Concat(OPTIONAL_PARAMETER_PREFIX, parameter));
+            }
+
+            return modified ?? arguments;
+        }
+
+        /// <summary>
+        /// Get the name of an optional parameter of <c>LAMBDA</c>, for example <c>c</c> for <c>[c]</c>. The name of other text is empty.
+        /// </summary>
+        private static ReadOnlySpan<char> GetOptionalParameter(ReadOnlySpan<char> text)
+        {
+            if (text.Trim() is not ['[', .. var name, ']'])
+                return default;
+
+            name = name.Trim();
+            return RolexLexer.IsNameA1(name) ? name : default;
+        }
+
         private static bool IsReference(ReadOnlySpan<char> name)
         {
             // Only these letters can start an R1C1 reference. Most names do not need the lexer.
@@ -134,17 +169,51 @@ public static class FormulaConverter
         private static HashSet<string> GetReferenceNames(ReadOnlySpan<char> formula)
         {
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var token in RolexLexer.GetTokensA1(formula))
-            {
-                if (token.SymbolId != Token.NAME)
-                    continue;
+            var tokens = RolexLexer.GetTokensA1(formula);
 
-                var name = formula.Slice(token.StartIndex, token.Length);
-                if (IsReference(name))
-                    names.Add(name.ToString());
+            // Is the open brace a call of LAMBDA?
+            var braces = new Stack<bool>();
+            for (var i = 0; i < tokens.Count; ++i)
+            {
+                var token = tokens[i];
+                var text = formula.Slice(token.StartIndex, token.Length);
+                switch (token.SymbolId)
+                {
+                    case Token.USER_DEFINED_FUNCTION_NAME:
+                        // A function of a sheet or of a workbook is not LAMBDA.
+                        var hasPrefix = i > 0 && tokens[i - 1].SymbolId is Token.SINGLE_SHEET_PREFIX or Token.BOOK_PREFIX;
+                        braces.Push(!hasPrefix && TokenParser.IsLambda(TokenParser.ExtractLocalFunctionName(text)));
+                        break;
+                    case Token.OPEN_BRACE:
+                    case Token.REF_FUNCTION_LIST:
+                    case Token.CELL_FUNCTION_LIST:
+                        braces.Push(false);
+                        break;
+                    case Token.CLOSE_BRACE:
+                        braces.TryPop(out _);
+                        break;
+                    case Token.NAME when IsReference(text):
+                        names.Add(text.ToString());
+                        break;
+                    case Token.INTRA_TABLE_REFERENCE when braces.TryPeek(out var isLambda) && isLambda && IsParameter(tokens, i):
+                        var parameter = GetOptionalParameter(text);
+                        if (!parameter.IsEmpty && IsReference(parameter))
+                            names.Add(parameter.ToString());
+
+                        break;
+                }
             }
 
             return names;
+        }
+
+        /// <summary>
+        /// Is the token a complete argument, but not the last one? The last argument of <c>LAMBDA</c> is the result.
+        /// </summary>
+        private static bool IsParameter(List<Token> tokens, int index)
+        {
+            // The first token of a formula is not in a function, and the last token is an end or an error.
+            return tokens[index - 1].SymbolId is Token.USER_DEFINED_FUNCTION_NAME or Token.COMMA && tokens[index + 1].SymbolId == Token.COMMA;
         }
     }
 

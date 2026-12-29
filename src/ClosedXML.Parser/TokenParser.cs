@@ -202,6 +202,12 @@ internal static class TokenParser
         return IsName(name, "IFERROR") || IsName(name, "IFNA");
     }
 
+    /// <summary>
+    /// Is the function <c>LAMBDA</c>? The name can be without the prefix, because a user does not see the prefix.
+    /// </summary>
+    /// <param name="functionName">Name of the function, without the brace.</param>
+    internal static bool IsLambda(ReadOnlySpan<char> functionName) => IsName(RemoveFuturePrefix(functionName), "LAMBDA");
+
     private static ReadOnlySpan<char> RemoveFuturePrefix(ReadOnlySpan<char> functionName)
     {
         const string futurePrefix = "_xlfn.";
