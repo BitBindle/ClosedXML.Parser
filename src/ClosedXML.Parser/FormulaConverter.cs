@@ -37,6 +37,11 @@ public static class FormulaConverter
     /// <summary>
     /// Convert a formula in <em>R1C1</em> form to the <em>A1</em> form.
     /// </summary>
+    /// <remarks>
+    /// A name such as <c>x1</c> is a reference in the <em>A1</em> form. In the <em>R1C1</em> form, Excel accepts it only for a parameter of
+    /// <c>LET</c> or <c>LAMBDA</c>. The method adds the prefix <c>_xlpm.</c> that this parameter has in a file, for example <c>_xlpm.x1</c>. An
+    /// optional parameter such as <c>[x1]</c> gets the prefix <c>_xlop.</c> in its declaration.
+    /// </remarks>
     /// <param name="formulaR1C1">Formula text in R1C1.</param>
     /// <param name="row">The row origin of R1C1, from 1 to 1048576.</param>
     /// <param name="col">The column origin of R1C1, from 1 to 16384.</param>
@@ -92,7 +97,7 @@ public static class FormulaConverter
         return string.Concat(trimmedStart, transformedFormula.AsSpan(), trimmedEnd);
     }
 
-    private class TextVisitorR1C1 : RefModVisitor
+    private class TextVisitorR1C1 : ConverterVisitor
     {
         internal override ReferenceArea? ModifyRef(ModContext ctx, ReferenceArea reference)
         {
@@ -104,6 +109,72 @@ public static class FormulaConverter
             return cell.ToR1C1(ctx.Row, ctx.Col);
         }
 
+        protected override bool IsReference(ReadOnlySpan<char> name)
+        {
+            // Only these letters can start an R1C1 reference. Most names do not need the lexer.
+            return name[0] is 'R' or 'r' or 'C' or 'c' && !RolexLexer.IsNameR1C1(name);
+        }
+
+        protected override List<Token> GetTokens(ReadOnlySpan<char> formula)
+        {
+            return RolexLexer.GetTokensA1(formula);
+        }
+
+        protected override bool IsOriginalName(ReadOnlySpan<char> name)
+        {
+            return RolexLexer.IsNameA1(name);
+        }
+    }
+
+    private class TextVisitorA1 : ConverterVisitor
+    {
+        internal override ReferenceArea? ModifyRef(ModContext ctx, ReferenceArea reference)
+        {
+            return reference.ToA1OrError(ctx.Row, ctx.Col);
+        }
+
+        internal override RowCol? ModifyCellFunction(ModContext ctx, RowCol cell)
+        {
+            return cell.ToA1OrError(ctx.Row, ctx.Col);
+        }
+
+        protected override bool IsReference(ReadOnlySpan<char> name)
+        {
+            // A cell reference ends with the number of its row. Most names do not need the lexer.
+            return char.IsAsciiDigit(name[^1]) && !RolexLexer.IsNameA1(name);
+        }
+
+        protected override List<Token> GetTokens(ReadOnlySpan<char> formula)
+        {
+            return RolexLexer.GetTokensR1C1(formula);
+        }
+
+        protected override bool IsOriginalName(ReadOnlySpan<char> name)
+        {
+            return RolexLexer.IsNameR1C1(name);
+        }
+    }
+
+    /// <summary>
+    /// A visitor that changes the style of the references. It adds a prefix to a parameter with a name that is a reference in the new style.
+    /// </summary>
+    private abstract class ConverterVisitor : RefModVisitor
+    {
+        /// <summary>
+        /// Is the name of the original formula a reference in the new style?
+        /// </summary>
+        protected abstract bool IsReference(ReadOnlySpan<char> name);
+
+        /// <summary>
+        /// Get the tokens of the original formula.
+        /// </summary>
+        protected abstract List<Token> GetTokens(ReadOnlySpan<char> formula);
+
+        /// <summary>
+        /// Is the text a name in the style of the original formula?
+        /// </summary>
+        protected abstract bool IsOriginalName(ReadOnlySpan<char> name);
+
         internal override string? ModifyName(ModContext ctx, ReadOnlySpan<char> name)
         {
             return IsReference(name) ? AddPrefix(name) : null;
@@ -111,8 +182,10 @@ public static class FormulaConverter
 
         protected override ReadOnlySpan<char> ModifyFunction(ModContext ctx, ReadOnlySpan<char> functionName)
         {
-            // A call of a parameter needs the same name as the parameter. A function of a user can also have the name `c`.
-            return IsReference(functionName) && HasName(ctx, functionName) ? AddPrefix(functionName) : functionName;
+            // A call of a parameter needs the same name as the parameter. A function of a user can also have a name such as `c`.
+            // In a call, the lexer reads LOG10 as the function. The other functions of Excel do not have the text of a reference.
+            var isParameter = IsReference(functionName) && !functionName.Equals("LOG10", StringComparison.OrdinalIgnoreCase) && HasName(ctx, functionName);
+            return isParameter ? AddPrefix(functionName) : functionName;
         }
 
         internal override IReadOnlyList<TransformedSymbol> ModifyArguments(ModContext ctx, ReadOnlySpan<char> functionName, IReadOnlyList<TransformedSymbol> arguments)
@@ -139,19 +212,13 @@ public static class FormulaConverter
         /// <summary>
         /// Get the name of an optional parameter of <c>LAMBDA</c>, for example <c>c</c> for <c>[c]</c>. The name of other text is empty.
         /// </summary>
-        private static ReadOnlySpan<char> GetOptionalParameter(ReadOnlySpan<char> text)
+        private ReadOnlySpan<char> GetOptionalParameter(ReadOnlySpan<char> text)
         {
             if (text.Trim() is not ['[', .. var name, ']'])
                 return default;
 
             name = name.Trim();
-            return RolexLexer.IsNameA1(name) ? name : default;
-        }
-
-        private static bool IsReference(ReadOnlySpan<char> name)
-        {
-            // Only these letters can start an R1C1 reference. Most names do not need the lexer.
-            return name[0] is 'R' or 'r' or 'C' or 'c' && !RolexLexer.IsNameR1C1(name);
+            return IsOriginalName(name) ? name : default;
         }
 
         private static string AddPrefix(ReadOnlySpan<char> name)
@@ -159,17 +226,17 @@ public static class FormulaConverter
             return string.Concat(PARAMETER_PREFIX, name);
         }
 
-        private static bool HasName(ModContext ctx, ReadOnlySpan<char> name)
+        private bool HasName(ModContext ctx, ReadOnlySpan<char> name)
         {
             // The visitor gets the call before the function that has the parameter, so it reads the names of the complete formula.
             ctx.ReferenceNames ??= GetReferenceNames(ctx.Formula);
             return ctx.ReferenceNames.GetAlternateLookup<ReadOnlySpan<char>>().Contains(name);
         }
 
-        private static HashSet<string> GetReferenceNames(ReadOnlySpan<char> formula)
+        private HashSet<string> GetReferenceNames(ReadOnlySpan<char> formula)
         {
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var tokens = RolexLexer.GetTokensA1(formula);
+            var tokens = GetTokens(formula);
 
             // Is the open brace a call of LAMBDA?
             var braces = new Stack<bool>();
@@ -214,19 +281,6 @@ public static class FormulaConverter
         {
             // The first token of a formula is not in a function, and the last token is an end or an error.
             return tokens[index - 1].SymbolId is Token.USER_DEFINED_FUNCTION_NAME or Token.COMMA && tokens[index + 1].SymbolId == Token.COMMA;
-        }
-    }
-
-    private class TextVisitorA1 : RefModVisitor
-    {
-        internal override ReferenceArea? ModifyRef(ModContext ctx, ReferenceArea reference)
-        {
-            return reference.ToA1OrError(ctx.Row, ctx.Col);
-        }
-
-        internal override RowCol? ModifyCellFunction(ModContext ctx, RowCol cell)
-        {
-            return cell.ToA1OrError(ctx.Row, ctx.Col);
         }
     }
 }
