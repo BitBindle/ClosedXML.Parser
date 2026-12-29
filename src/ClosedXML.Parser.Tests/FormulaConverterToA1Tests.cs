@@ -101,4 +101,41 @@ public class FormulaConverterToA1Tests
     {
         Assert.Equal(formula, FormulaConverter.ToA1(formula, 2, 2));
     }
+
+    // In the A1 form, `x:y` is the columns X to Y. The names of the R1C1 form are parameters or defined names, so the first one has braces.
+    // The results of Excel are not recorded.
+    [Theory]
+    [Trait("Issue", "83")]
+    [InlineData("LET(x,RC,y,RC[1],SUM(x:y))", "LET(x,B2,y,C2,SUM((x):y))")]
+    [InlineData("SUM(x:y:z)", "SUM(((x):y):z)")]
+    [InlineData("RC:x:y", "(B2:x):y")]
+    [InlineData("Sheet1!x:y", "(Sheet1!x):y")]
+    [InlineData("Sheet1!x:Sheet1!RC", "(Sheet1!x):Sheet1!B2")]
+    [InlineData("RC (x):y:z", "B2 ((x):y):z")]
+    [InlineData("x:C1", "(x):$A:$A")]
+    [InlineData("XFD:XFD", "(XFD):XFD")]
+    [InlineData("SUM(1, x:y ,2)", "SUM(1, (x):y ,2)")]
+    public void Range_between_names_that_are_columns_in_A1_has_braces(string r1c1, string a1InB2)
+    {
+        var a1 = FormulaConverter.ToA1(r1c1, 2, 2);
+        Assert.Equal(a1InB2, a1);
+        Assert.Equal(a1InB2, FormulaConverter.ToA1(FormulaConverter.ToR1C1(a1, 2, 2), 2, 2));
+    }
+
+    [Theory]
+    [Trait("Issue", "83")]
+    [InlineData("SUM(x:y_1)", "SUM(x:y_1)")]
+    [InlineData("SUM(XFE:x)", "SUM(XFE:x)")]
+    [InlineData("SUM(cost:y)", "SUM(cost:y)")]
+    [InlineData("SUM((x):y)", "SUM((x):y)")]
+    [InlineData("SUM(x:RC)", "SUM(x:B2)")]
+    [InlineData("SUM(x:Sheet1!RC)", "SUM(x:Sheet1!B2)")] // The sheets from x to Sheet1
+    [InlineData("SUM(RC:x)", "SUM(B2:x)")]
+    [InlineData("SUM(C:x)", "SUM(B:B:x)")]
+    [InlineData("x : y", "x : y")] // The lexer does not read a span with spaces.
+    [InlineData("x+y", "x+y")]
+    public void Other_range_with_a_name_has_no_braces(string r1c1, string a1InB2)
+    {
+        Assert.Equal(a1InB2, FormulaConverter.ToA1(r1c1, 2, 2));
+    }
 }

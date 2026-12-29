@@ -177,7 +177,7 @@ public class RefModVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, M
     /// <inheritdoc />
     public TransformedSymbol Function(ModContext ctx, SymbolRange range, ReadOnlySpan<char> functionName, IReadOnlyList<TransformedSymbol> arguments)
     {
-        var modifiedFunction = ModifyFunction(ctx, functionName);
+        var modifiedFunction = ModifyFunction(ctx, range, functionName);
         return s_copyVisitor.Function(ctx, range, modifiedFunction, ModifyArguments(ctx, functionName, arguments));
     }
 
@@ -295,7 +295,16 @@ public class RefModVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, M
     /// <inheritdoc />
     public TransformedSymbol BinaryNode(ModContext ctx, SymbolRange range, BinaryOperation operation, TransformedSymbol leftNode, TransformedSymbol rightNode)
     {
-        return s_copyVisitor.BinaryNode(ctx, range, operation, leftNode, rightNode);
+        var node = s_copyVisitor.BinaryNode(ctx, range, operation, leftNode, rightNode);
+        if (operation != BinaryOperation.Range || !NeedsBraces(node, leftNode))
+            return node;
+
+        // A brace directly after a name or a reference is a call, so the space of an intersection stays before the brace.
+        var left = leftNode.AsSpan();
+        var spaceLength = left.Length - left.TrimStart().Length;
+        var leftText = string.Concat(left[..spaceLength], "(", left[spaceLength..], ")");
+        var leftWithBraces = TransformedSymbol.ToText(ctx.Formula, leftNode.OriginalRange, leftText);
+        return s_copyVisitor.BinaryNode(ctx, range, operation, leftWithBraces, rightNode);
     }
 
     /// <inheritdoc />
@@ -342,6 +351,23 @@ public class RefModVisitor : IAstFactory<TransformedSymbol, TransformedSymbol, M
     protected virtual ReadOnlySpan<char> ModifyFunction(ModContext ctx, ReadOnlySpan<char> functionName)
     {
         return functionName;
+    }
+
+    /// <inheritdoc cref="ModifyFunction(ModContext, ReadOnlySpan{char})"/>
+    /// <param name="ctx">The transformation context.</param>
+    /// <param name="range">The range of the call in the formula.</param>
+    /// <param name="functionName">Original name of function.</param>
+    internal virtual ReadOnlySpan<char> ModifyFunction(ModContext ctx, SymbolRange range, ReadOnlySpan<char> functionName)
+    {
+        return ModifyFunction(ctx, functionName);
+    }
+
+    /// <summary>
+    /// Does the first operand of a range need braces, because the text of the range has a different meaning without them?
+    /// </summary>
+    internal virtual bool NeedsBraces(TransformedSymbol rangeNode, TransformedSymbol leftNode)
+    {
+        return false;
     }
 
     /// <summary>

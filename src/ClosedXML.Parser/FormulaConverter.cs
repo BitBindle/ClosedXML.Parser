@@ -21,6 +21,10 @@ public static class FormulaConverter
     /// A name such as <c>c</c> or <c>r</c> is a reference in the <em>R1C1</em> form. Excel accepts it only for a parameter of <c>LET</c>
     /// or <c>LAMBDA</c>. The method adds the prefix <c>_xlpm.</c> that this parameter has in a file, for example <c>_xlpm.c</c>. An
     /// optional parameter such as <c>[c]</c> gets the prefix <c>_xlop.</c> in its declaration.
+    /// <para>
+    /// The <em>R1C1</em> form has no text for a function of a user with the name of a cell, for example <c>rc(1)</c>. The method does not
+    /// change the name, but <see cref="ToA1"/> reads it as the cell.
+    /// </para>
     /// </remarks>
     /// <param name="formulaA1">Formula text.</param>
     /// <param name="row">The row origin of R1C1, from 1 to 1048576.</param>
@@ -41,6 +45,14 @@ public static class FormulaConverter
     /// A name such as <c>x1</c> is a reference in the <em>A1</em> form. In the <em>R1C1</em> form, Excel accepts it only for a parameter of
     /// <c>LET</c> or <c>LAMBDA</c>. The method adds the prefix <c>_xlpm.</c> that this parameter has in a file, for example <c>_xlpm.x1</c>. An
     /// optional parameter such as <c>[x1]</c> gets the prefix <c>_xlop.</c> in its declaration.
+    /// <para>
+    /// The <em>A1</em> form reads <c>x:y</c> as columns. The method adds braces to a range between two such names, for example
+    /// <c>(x):y</c>.
+    /// </para>
+    /// <para>
+    /// The <em>A1</em> form has no text for a function of a user with the name of a cell, for example <c>x1(1)</c>. The method does not
+    /// change the name.
+    /// </para>
     /// </remarks>
     /// <param name="formulaR1C1">Formula text in R1C1.</param>
     /// <param name="row">The row origin of R1C1, from 1 to 1048576.</param>
@@ -153,6 +165,26 @@ public static class FormulaConverter
         {
             return RolexLexer.IsNameR1C1(name);
         }
+
+        internal override bool NeedsBraces(TransformedSymbol rangeNode, TransformedSymbol leftNode)
+        {
+            // A name with the text of a column ends with a letter.
+            var left = leftNode.AsSpan();
+            if (!char.IsAsciiLetter(left[^1]))
+                return false;
+
+            // The names in `x:y` are columns in the A1 form, so the lexer has one token for `x:y`. In `Sheet1!x:Sheet1!A1`, it has one token
+            // for the range of sheets `x:Sheet1!`.
+            var text = rangeNode.AsSpan();
+            var colon = left.Length + text[left.Length..].IndexOf(':');
+            foreach (var token in RolexLexer.GetTokensA1(text))
+            {
+                if (token.StartIndex + token.Length > colon)
+                    return token.SymbolId != Token.COLON;
+            }
+
+            return false;
+        }
     }
 
     /// <summary>
@@ -180,12 +212,16 @@ public static class FormulaConverter
             return IsReference(name) ? AddPrefix(name) : null;
         }
 
-        protected override ReadOnlySpan<char> ModifyFunction(ModContext ctx, ReadOnlySpan<char> functionName)
+        internal override ReadOnlySpan<char> ModifyFunction(ModContext ctx, SymbolRange range, ReadOnlySpan<char> functionName)
         {
             // A call of a parameter needs the same name as the parameter. A function of a user can also have a name such as `c`.
             // In a call, the lexer reads LOG10 as the function. The other functions of Excel do not have the text of a reference.
-            var isParameter = IsReference(functionName) && !functionName.Equals("LOG10", StringComparison.OrdinalIgnoreCase) && HasName(ctx, functionName);
-            return isParameter ? AddPrefix(functionName) : functionName;
+            if (!IsReference(functionName) || functionName.Equals("LOG10", StringComparison.OrdinalIgnoreCase))
+                return functionName;
+
+            // The visitor gets the call before the function that has the parameter, so it reads the complete formula.
+            ctx.ParameterCalls ??= GetParameterCalls(ctx.Formula);
+            return ctx.ParameterCalls.Contains(range.Start) ? AddPrefix(functionName) : functionName;
         }
 
         internal override IReadOnlyList<TransformedSymbol> ModifyArguments(ModContext ctx, ReadOnlySpan<char> functionName, IReadOnlyList<TransformedSymbol> arguments)
@@ -226,20 +262,17 @@ public static class FormulaConverter
             return string.Concat(PARAMETER_PREFIX, name);
         }
 
-        private bool HasName(ModContext ctx, ReadOnlySpan<char> name)
+        /// <summary>
+        /// Get the start of each call of a parameter that has the text of a reference in the new style.
+        /// </summary>
+        private HashSet<int> GetParameterCalls(ReadOnlySpan<char> formula)
         {
-            // The visitor gets the call before the function that has the parameter, so it reads the names of the complete formula.
-            ctx.ReferenceNames ??= GetReferenceNames(ctx.Formula);
-            return ctx.ReferenceNames.GetAlternateLookup<ReadOnlySpan<char>>().Contains(name);
-        }
-
-        private HashSet<string> GetReferenceNames(ReadOnlySpan<char> formula)
-        {
-            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var calls = new HashSet<int>();
             var tokens = GetTokens(formula);
+            var braces = new Stack<Brace>();
 
-            // Is the open brace a call of LAMBDA?
-            var braces = new Stack<bool>();
+            // The parameters of the functions with an open brace.
+            var parameters = new List<Parameter>();
             for (var i = 0; i < tokens.Count; ++i)
             {
                 var token = tokens[i];
@@ -247,40 +280,96 @@ public static class FormulaConverter
                 switch (token.SymbolId)
                 {
                     case Token.USER_DEFINED_FUNCTION_NAME:
-                        // A function of a sheet or of a workbook is not LAMBDA.
+                        // A function of a sheet or of a workbook is not LAMBDA, LET or a parameter.
                         var hasPrefix = i > 0 && tokens[i - 1].SymbolId is Token.SINGLE_SHEET_PREFIX or Token.BOOK_PREFIX;
-                        braces.Push(!hasPrefix && TokenParser.IsLambda(TokenParser.ExtractLocalFunctionName(text)));
+                        var name = TokenParser.ExtractLocalFunctionName(text);
+                        if (!hasPrefix && IsVisibleParameter(name, parameters, braces))
+                            calls.Add(token.StartIndex);
+
+                        braces.Push(new Brace(!hasPrefix && TokenParser.IsLambda(name), !hasPrefix && TokenParser.IsLet(name), 0));
                         break;
                     case Token.OPEN_BRACE:
+                    case Token.OPEN_CURLY:
                     case Token.REF_FUNCTION_LIST:
                     case Token.CELL_FUNCTION_LIST:
-                        braces.Push(false);
+                        braces.Push(default);
                         break;
                     case Token.CLOSE_BRACE:
+                    case Token.CLOSE_CURLY:
+                        parameters.RemoveAll(x => x.Depth == braces.Count);
                         braces.TryPop(out _);
                         break;
-                    case Token.NAME when IsReference(text):
-                        names.Add(text.ToString());
+                    case Token.COMMA when braces.TryPop(out var brace):
+                        braces.Push(brace with { Argument = brace.Argument + 1 });
                         break;
-                    case Token.INTRA_TABLE_REFERENCE when braces.TryPeek(out var isLambda) && isLambda && IsParameter(tokens, i):
-                        var parameter = GetOptionalParameter(text);
+                    case Token.NAME or Token.INTRA_TABLE_REFERENCE when braces.TryPeek(out var brace) && brace.HasParameter && IsCompleteArgument(tokens, i):
+                        var parameter = token.SymbolId == Token.NAME ? text : brace.IsLambda ? GetOptionalParameter(text) : default;
                         if (!parameter.IsEmpty && IsReference(parameter))
-                            names.Add(parameter.ToString());
+                            parameters.Add(new Parameter(parameter.ToString(), braces.Count, brace.FirstArgumentWithParameter));
 
                         break;
                 }
             }
 
-            return names;
+            return calls;
         }
 
         /// <summary>
-        /// Is the token a complete argument, but not the last one? The last argument of <c>LAMBDA</c> is the result.
+        /// Can the current argument use the parameter?
         /// </summary>
-        private static bool IsParameter(List<Token> tokens, int index)
+        private static bool IsVisibleParameter(ReadOnlySpan<char> name, List<Parameter> parameters, Stack<Brace> braces)
+        {
+            foreach (var parameter in parameters)
+            {
+                if (!name.Equals(parameter.Name, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                // The value of a parameter of LET can't use the parameter. Another function in the value also can't use it.
+                var depth = braces.Count;
+                foreach (var brace in braces)
+                {
+                    if (depth-- == parameter.Depth && brace.Argument >= parameter.FirstArgument)
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Is the token a complete argument, but not the last one? The last argument of <c>LAMBDA</c> and <c>LET</c> is the result.
+        /// </summary>
+        private static bool IsCompleteArgument(List<Token> tokens, int index)
         {
             // The first token of a formula is not in a function, and the last token is an end or an error.
             return tokens[index - 1].SymbolId is Token.USER_DEFINED_FUNCTION_NAME or Token.COMMA && tokens[index + 1].SymbolId == Token.COMMA;
         }
+
+        /// <summary>
+        /// An open brace of a function or of a nested expression.
+        /// </summary>
+        /// <param name="IsLambda">Is it a call of <c>LAMBDA</c>?</param>
+        /// <param name="IsLet">Is it a call of <c>LET</c>?</param>
+        /// <param name="Argument">The index of the current argument, from 0.</param>
+        private readonly record struct Brace(bool IsLambda, bool IsLet, int Argument)
+        {
+            /// <summary>
+            /// Is the current argument the name of a parameter? The last argument is the result and not a parameter.
+            /// </summary>
+            public bool HasParameter => IsLambda || (IsLet && Argument % 2 == 0);
+
+            /// <summary>
+            /// The first argument that can use the parameter of the current argument.
+            /// </summary>
+            public int FirstArgumentWithParameter => IsLet ? Argument + 2 : Argument + 1;
+        }
+
+        /// <summary>
+        /// A parameter of a function with an open brace.
+        /// </summary>
+        /// <param name="Name">The name without a prefix.</param>
+        /// <param name="Depth">The number of open braces in the function.</param>
+        /// <param name="FirstArgument">The first argument that can use the parameter.</param>
+        private readonly record struct Parameter(string Name, int Depth, int FirstArgument);
     }
 }

@@ -430,4 +430,25 @@ public class FormulaConverterToR1C1Tests
         Assert.Equal(formula, FormulaConverter.ToR1C1(formula, 1, 1));
         Assert.Equal(formula, FormulaConverter.ToA1(formula, 2, 2));
     }
+
+    // The function of a user is not in the function that has the parameter, or it is in the value of the parameter.
+    [Theory]
+    [Trait("Issue", "81")]
+    [InlineData("LAMBDA(c,c+1)(1)+c(1)", "LAMBDA(_xlpm.c,_xlpm.c+1)(1)+c(1)")]
+    [InlineData("c(1)+LAMBDA(c,c(1))(1)", "c(1)+LAMBDA(_xlpm.c,_xlpm.c(1))(1)")]
+    [InlineData("LET(c,c(1),c(2))", "LET(_xlpm.c,c(1),_xlpm.c(2))")]
+    [InlineData("LET(c,1,r,c(1)+r(1),c(r(2)))", "LET(_xlpm.c,1,_xlpm.r,_xlpm.c(1)+r(1),_xlpm.c(_xlpm.r(2)))")]
+    [InlineData("_xlfn.LET(x,c,y,c(1),x)", "_xlfn.LET(x,_xlpm.c,y,c(1),x)")]
+    [InlineData("LET(x,LAMBDA(c,c(1)),c(2))", "LET(x,LAMBDA(_xlpm.c,_xlpm.c(1)),c(2))")]
+    [InlineData("LET(c,{1,2,3},SUM((c(1)),r(1)))", "LET(_xlpm.c,{1,2,3},SUM((_xlpm.c(1)),r(1)))")]
+    [InlineData("LET(c,1,LET(c,c(1),c(2))+c(3))", "LET(_xlpm.c,1,LET(_xlpm.c,_xlpm.c(1),_xlpm.c(2))+_xlpm.c(3))")]
+    [InlineData("LET( c , SUM( 1 , 2 ) , c( 1 ) )+ c(1)", "LET( _xlpm.c , SUM( 1 , 2 ) , _xlpm.c( 1 ) )+ c(1)")]
+    [InlineData(" c(1)+LET(c,1,INDEX(A1,1)+c(1))", " c(1)+LET(_xlpm.c,1,INDEX(RC,1)+_xlpm.c(1))")]
+    [InlineData("LAMBDA(x,[c],c(x))(1)+c(1)", "LAMBDA(x,_xlop.c,_xlpm.c(x))(1)+c(1)")]
+    [InlineData("LET([c],1,c(1))", "LET([c],1,c(1))")] // Only LAMBDA has an optional parameter.
+    [InlineData("LET(c,1,Sheet1!c(1)+c(1))", "LET(_xlpm.c,1,Sheet1!c(1)+_xlpm.c(1))")]
+    public void Function_of_a_user_that_is_not_a_parameter_has_no_prefix(string a1, string r1c1)
+    {
+        Assert.Equal(r1c1, FormulaConverter.ToR1C1(a1, 1, 1));
+    }
 }
