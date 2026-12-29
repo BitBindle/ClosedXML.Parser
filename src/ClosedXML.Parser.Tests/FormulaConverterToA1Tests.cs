@@ -82,6 +82,8 @@ public class FormulaConverterToA1Tests
     [InlineData("LET(log10,1,LOG10(log10))", "LET(_xlpm.log10,1,LOG10(_xlpm.log10))")] // The call is the function of Excel.
     [InlineData("LAMBDA(x,[x1],x+x1)(1)", "LAMBDA(x,_xlop.x1,x+_xlpm.x1)(1)")]
     [InlineData("LAMBDA(x,[x1],x1(x))", "LAMBDA(x,_xlop.x1,_xlpm.x1(x))")]
+    [InlineData("LAMBDA(x1,x1+1)(1)+x1(1)", "LAMBDA(_xlpm.x1,_xlpm.x1+1)(1)+x1(1)")] // The call is a function of a user.
+    [InlineData("LET(x1,x1(1),x1(2))", "LET(_xlpm.x1,x1(1),_xlpm.x1(2))")]
     public void Name_that_is_a_reference_in_A1_has_the_prefix_of_a_parameter(string r1c1, string a1InB2)
     {
         Assert.Equal(a1InB2, FormulaConverter.ToA1(r1c1, 2, 2));

@@ -46,8 +46,8 @@ public static class FormulaConverter
     /// <c>LET</c> or <c>LAMBDA</c>. The method adds the prefix <c>_xlpm.</c> that this parameter has in a file, for example <c>_xlpm.x1</c>. An
     /// optional parameter such as <c>[x1]</c> gets the prefix <c>_xlop.</c> in its declaration.
     /// <para>
-    /// The <em>A1</em> form reads <c>x:y</c> as columns. The method adds braces to a range between two such names, for example
-    /// <c>(x):y</c>.
+    /// In the <em>A1</em> form, <c>x:y</c> is a range of columns, and <c>x:Sheet1!</c> is a range of sheets. If the first operand of a
+    /// range is such a name, the method adds braces to the operand, for example <c>(x):y</c>.
     /// </para>
     /// <para>
     /// The <em>A1</em> form has no text for a function of a user with the name of a cell, for example <c>x1(1)</c>. The method does not
@@ -175,15 +175,7 @@ public static class FormulaConverter
 
             // The names in `x:y` are columns in the A1 form, so the lexer has one token for `x:y`. In `Sheet1!x:Sheet1!A1`, it has one token
             // for the range of sheets `x:Sheet1!`.
-            var text = rangeNode.AsSpan();
-            var colon = left.Length + text[left.Length..].IndexOf(':');
-            foreach (var token in RolexLexer.GetTokensA1(text))
-            {
-                if (token.StartIndex + token.Length > colon)
-                    return token.SymbolId != Token.COLON;
-            }
-
-            return false;
+            return !RolexLexer.IsTokenStartA1(rangeNode.AsSpan(), left.Length);
         }
     }
 

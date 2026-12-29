@@ -432,6 +432,7 @@ public class FormulaConverterToR1C1Tests
     }
 
     // The function of a user is not in the function that has the parameter, or it is in the value of the parameter.
+    // The results of Excel are not recorded.
     [Theory]
     [Trait("Issue", "81")]
     [InlineData("LAMBDA(c,c+1)(1)+c(1)", "LAMBDA(_xlpm.c,_xlpm.c+1)(1)+c(1)")]
