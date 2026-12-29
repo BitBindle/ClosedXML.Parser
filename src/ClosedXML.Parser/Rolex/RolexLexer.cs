@@ -65,6 +65,29 @@ internal class RolexLexer
     }
 
     /// <summary>
+    /// Does a token start at the <paramref name="index"/> of the formula? Use A1 semantic. The lexer reads only the tokens before the index.
+    /// </summary>
+    public static bool IsTokenStartA1(ReadOnlySpan<char> formula, int index)
+    {
+        var failedLoop = FailedLoop.None;
+        for (var i = 0; i <= index;)
+        {
+            if (i == index)
+                return true;
+
+            var (symbolId, length) = GetToken(formula, i, RolexA1Dfa.DfaTable, ref failedLoop);
+
+            // The text has no token here, so the lexer can't read the text after it.
+            if (symbolId < 0)
+                return false;
+
+            i += length;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Is the text a <see cref="Token.NAME"/> token in a formula with A1 references and in a formula with R1C1 references?
     /// </summary>
     public static bool IsName(ReadOnlySpan<char> text)

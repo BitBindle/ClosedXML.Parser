@@ -64,8 +64,8 @@ public class ModContext
     public bool IsA1 { get; }
 
     /// <summary>
-    /// The names of the formula that are a reference in the new style, for example <c>c</c> in an R1C1 formula. The value is null before
-    /// the first use.
+    /// The start of each call of a parameter with a name that is a reference in the new style, for example <c>c</c> in R1C1. The value is
+    /// null before the first use.
     /// </summary>
-    internal HashSet<string>? ReferenceNames { get; set; }
+    internal HashSet<int>? ParameterCalls { get; set; }
 }
